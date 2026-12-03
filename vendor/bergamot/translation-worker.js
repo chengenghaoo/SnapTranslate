@@ -32,7 +32,7 @@ function alignedMemory(Module, buffer, alignment) {
   return memory;
 }
 
-function buildModel(direction, files, precision) {
+function buildModel(source, target, direction, files, precision) {
   if (!engine) throw new Error("Bergamot WASM 尚未初始化。");
   const required = ["model", "lex"];
   for (const key of required) {
@@ -78,7 +78,11 @@ function buildModel(direction, files, precision) {
     "alignment: soft",
   ].join("\n");
 
+  // The pinned Mozilla v0.6.0 runtime requires the language pair as
+  // the first two constructor arguments (7 arguments total).
   const model = new engine.TranslationModel(
+    source,
+    target,
     config,
     memories.model,
     memories.lex,
@@ -170,7 +174,13 @@ self.onmessage = async (event) => {
       case "load-model": {
         if (!engine) throw new Error("请先初始化 Bergamot WASM。");
         const direction = String(message.source) + String(message.target);
-        buildModel(direction, message.files || {}, message.precision || "int8shiftAll");
+        buildModel(
+          String(message.source),
+          String(message.target),
+          direction,
+          message.files || {},
+          message.precision || "int8shiftAll"
+        );
         send("model-loaded", { requestId, direction });
         break;
       }
