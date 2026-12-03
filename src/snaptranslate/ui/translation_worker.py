@@ -37,7 +37,7 @@ class ScreenshotTranslationWorker(QObject):
         try:
             self.progress.emit("正在识别截图文字…")
             regions = self.ocr_engine.recognize(self.image_path)
-            original = "\\n".join(region.text for region in regions)
+            original = "\n".join(region.text for region in regions)
             self.ocr_finished.emit(original)
             if not original.strip():
                 self.translation_finished.emit("")
