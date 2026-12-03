@@ -20,7 +20,7 @@ from threading import Thread
 os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-gpu --no-sandbox")
 
 from PySide6.QtCore import QTimer, QUrl
-from PySide6.QtWebEngineCore import QWebEnginePage
+from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile
 from PySide6.QtWidgets import QApplication
 
 
@@ -31,7 +31,7 @@ GLUE_PATH = RUNTIME_DIR / "bergamot-translator.js"
 WORKER_PATH = RUNTIME_DIR / "translation-worker.js"
 
 HTML = """<!doctype html>
-<html><head><meta charset="utf-8"></head><body>
+<html><head><meta charset="utf-8"><link rel="icon" href="data:,"></head><body>
 <script>
 (async () => {
   const response = await fetch("/vendor/bergamot/bergamot-translator.wasm");
@@ -83,20 +83,29 @@ def main() -> int:
     server_thread.start()
 
     app = QApplication(sys.argv)
-    page = QWebEnginePage()
+    profile = QWebEngineProfile("SnapTranslateBergamotSmoke", app)
+    page = QWebEnginePage(profile, app)
     completed = False
+    exit_code = 1
     timeout = QTimer()
     timeout.setSingleShot(True)
 
     def finish(code: int, result: object | None = None) -> None:
-        nonlocal completed
+        nonlocal completed, exit_code
         if completed:
             return
         completed = True
+        exit_code = code
         timeout.stop()
         if result is not None:
             print(json.dumps(result, ensure_ascii=False))
-        app.exit(code)
+        # Destroy the page first, then its dedicated profile. Keep the Qt event
+        # loop running until both QObject destruction signals have fired.
+        page.stop()
+        page.deleteLater()
+
+    page.destroyed.connect(lambda: profile.deleteLater())
+    profile.destroyed.connect(lambda: app.exit(exit_code))
 
     def poll_result() -> None:
         page.runJavaScript(
@@ -133,7 +142,6 @@ def main() -> int:
     try:
         return app.exec()
     finally:
-        page.deleteLater()
         server.shutdown()
         server.server_close()
         server_thread.join(timeout=2)
