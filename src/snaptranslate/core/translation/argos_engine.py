@@ -58,7 +58,7 @@ class ArgosTranslationEngine:
         return TranslationStatus(True, languages)
 
     def translate(self, text: str, source: str, target: str) -> str:
-        """Translate using a direct package or pivot through English."""
+        """Translate only through a directly installed language pair."""
         content = text.strip()
         if not content:
             return ""
