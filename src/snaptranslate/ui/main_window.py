@@ -26,7 +26,11 @@ from snaptranslate.core.ocr.paddle_ocr_engine import PaddleOCREngine
 from snaptranslate.core.translation.argos_engine import ArgosTranslationEngine, LANGUAGES
 from snaptranslate.ui.global_hotkey import GlobalHotkey
 from snaptranslate.ui.screenshot_overlay import ScreenshotOverlay
-from snaptranslate.ui.translation_worker import ScreenshotTranslationWorker, TextTranslationWorker
+from snaptranslate.ui.translation_worker import (
+    ModelManagementWorker,
+    ScreenshotTranslationWorker,
+    TextTranslationWorker,
+)
 
 
 class MainWindow(QMainWindow):
@@ -45,6 +49,8 @@ class MainWindow(QMainWindow):
         self._hotkey: GlobalHotkey | None = None
         self._worker_thread: QThread | None = None
         self._worker: ScreenshotTranslationWorker | TextTranslationWorker | None = None
+        self._model_thread: QThread | None = None
+        self._model_worker: ModelManagementWorker | None = None
         self._active_text_output: QPlainTextEdit | None = None
         self._active_text_status: QLabel | None = None
         self._temporary_image: Path | None = None
@@ -159,6 +165,15 @@ class MainWindow(QMainWindow):
         combo.setCurrentIndex(max(0, combo.findData(default)))
         return combo
 
+    def _target_language_selector(self, default: str = "auto_zh_en") -> QComboBox:
+        combo = QComboBox()
+        combo.addItem("自动中英互译", "auto_zh_en")
+        for label, code in LANGUAGES.items():
+            if code != "auto":
+                combo.addItem(label, code)
+        combo.setCurrentIndex(max(0, combo.findData(default)))
+        return combo
+
     def _build_capture_page(self) -> QWidget:
         page = QWidget()
         layout = QVBoxLayout(page)
@@ -180,7 +195,7 @@ class MainWindow(QMainWindow):
         arrow = QLabel("→")
         toolbar.addWidget(arrow)
         toolbar.addWidget(QLabel("翻译为"))
-        self.capture_target = self._language_selector("zh", include_auto=False)
+        self.capture_target = self._target_language_selector()
         toolbar.addWidget(self.capture_target)
         layout.addLayout(toolbar)
 
@@ -234,7 +249,7 @@ class MainWindow(QMainWindow):
         self.text_source = self._language_selector("auto")
         language_row.addWidget(self.text_source)
         language_row.addWidget(QLabel("目标语言"))
-        self.text_target = self._language_selector("zh", include_auto=False)
+        self.text_target = self._target_language_selector()
         language_row.addWidget(self.text_target)
         language_row.addStretch()
         layout.addLayout(language_row)
@@ -307,16 +322,106 @@ class MainWindow(QMainWindow):
         for item in (self.ocr_model_status, self.translation_model_status):
             item.setObjectName("muted")
             model_layout.addWidget(item)
-        install_hint = QLabel(
-            "翻译模型按方向单独安装：运行 py scripts/install_translation_models.py，"
-            "可交互选择需要的语言方向；也可以用 --list 查看安装状态。"
+        model_hint = QLabel(
+            "中英互译作为默认能力；其他语言按需下载。下载完成后模型保存在本机，"
+            "断网也可以使用。首次刷新模型目录需要网络连接。"
         )
-        install_hint.setWordWrap(True)
-        install_hint.setObjectName("muted")
-        model_layout.addWidget(install_hint)
+        model_hint.setWordWrap(True)
+        model_hint.setObjectName("muted")
+        model_layout.addWidget(model_hint)
+
+        self.model_direction_combo = QComboBox()
+        for source, target, label in (
+            ("zh", "en", "中文 → 英文"),
+            ("en", "zh", "英文 → 中文"),
+            ("ja", "en", "日文 → 英文"),
+            ("en", "ja", "英文 → 日文"),
+            ("zh", "ja", "中文 → 日文"),
+            ("ja", "zh", "日文 → 中文"),
+        ):
+            self.model_direction_combo.addItem(label, f"{source}|{target}")
+        model_actions = QHBoxLayout()
+        self.model_refresh_button = QPushButton("刷新模型目录")
+        self.model_refresh_button.clicked.connect(
+            lambda: self._start_model_management("refresh")
+        )
+        self.model_install_button = QPushButton("下载所选模型")
+        self.model_install_button.setObjectName("primaryButton")
+        self.model_install_button.setEnabled(False)
+        self.model_install_button.clicked.connect(
+            lambda: self._start_model_management("install")
+        )
+        model_actions.addWidget(self.model_direction_combo, 1)
+        model_actions.addWidget(self.model_refresh_button)
+        model_actions.addWidget(self.model_install_button)
+        model_layout.addLayout(model_actions)
+        self.model_catalog_status = QLabel("点击“刷新模型目录”查看可下载语言模型。")
+        self.model_catalog_status.setWordWrap(True)
+        self.model_catalog_status.setObjectName("muted")
+        model_layout.addWidget(self.model_catalog_status)
         layout.addWidget(model_panel)
         layout.addStretch()
         return page
+
+    def _start_model_management(self, action: str) -> None:
+        if self._model_thread is not None and self._model_thread.isRunning():
+            return
+        source = target = ""
+        if action == "install":
+            selected = str(self.model_direction_combo.currentData() or "")
+            if "|" not in selected:
+                return
+            source, target = selected.split("|", 1)
+        self.model_refresh_button.setEnabled(False)
+        self.model_install_button.setEnabled(False)
+        self.model_catalog_status.setText(
+            "正在刷新模型目录…" if action == "refresh" else "正在下载并安装模型…"
+        )
+        thread = QThread(self)
+        worker = ModelManagementWorker(action, source, target)
+        worker.moveToThread(thread)
+        thread.started.connect(worker.run)
+        worker.progress.connect(self.model_catalog_status.setText)
+        worker.catalog_ready.connect(self._update_model_catalog)
+        worker.failed.connect(self._on_model_management_failed)
+        worker.failed.connect(thread.quit)
+        worker.catalog_ready.connect(thread.quit)
+        thread.finished.connect(worker.deleteLater)
+        thread.finished.connect(self._on_model_thread_finished)
+        thread.finished.connect(thread.deleteLater)
+        self._model_thread = thread
+        self._model_worker = worker
+        thread.start()
+
+    def _update_model_catalog(self, rows: list) -> None:
+        installed = []
+        downloadable = []
+        self.model_direction_combo.clear()
+        for source, target, label, status in rows:
+            if status == "已安装":
+                installed.append(label)
+            elif status == "可下载":
+                downloadable.append((source, target, label))
+                self.model_direction_combo.addItem(label, f"{source}|{target}")
+        self.model_install_button.setEnabled(bool(downloadable))
+        summary = (
+            "已安装：" + ("、".join(installed) if installed else "暂无")
+            + "\n可下载：" + ("、".join(item[2] for item in downloadable) if downloadable else "暂无")
+        )
+        self.model_catalog_status.setText(summary)
+        self._refresh_translation_status()
+
+    def _on_model_management_failed(self, message: str) -> None:
+        self.model_catalog_status.setText(f"模型操作失败：{message}")
+        self.statusBar().showMessage(f"模型操作失败：{message}", 10000)
+
+    def _on_model_thread_finished(self) -> None:
+        self.model_refresh_button.setEnabled(True)
+        self.model_install_button.setEnabled(
+            self.model_direction_combo.count() > 0
+        )
+        self._model_thread = None
+        self._model_worker = None
 
     def _saved_hotkey(self) -> str:
         return str(self.settings.value("shortcuts/screenshot", "Ctrl+Shift+S"))
@@ -536,4 +641,7 @@ class MainWindow(QMainWindow):
         if self._worker_thread is not None and self._worker_thread.isRunning():
             self._worker_thread.quit()
             self._worker_thread.wait()
+        if self._model_thread is not None and self._model_thread.isRunning():
+            self._model_thread.quit()
+            self._model_thread.wait()
         super().closeEvent(event)
