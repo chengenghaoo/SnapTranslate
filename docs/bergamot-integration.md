@@ -1,46 +1,39 @@
 # Firefox Translations / Bergamot integration
 
-## Runtime adapter
+## Selected runtime direction
 
-SnapTranslate loads the native \`_bergamot\` extension lazily. The loader locates
-the installed extension through Python distribution metadata and deliberately
-avoids importing upstream \`bergamot/__init__.py\`: that initializer constructs
-a global repository object which may refresh a model registry during import.
-SnapTranslate must not perform hidden network access when translating offline.
+SnapTranslate will use Mozilla's prebuilt Bergamot WebAssembly runtime hosted
+inside a local Qt WebEngine page. We will not require users or CI to compile the
+Bergamot C++ project.
 
-For each installed direct language direction, the adapter generates
-\`config.bergamot.yml\` from the local manifest and verified artifact filenames.
-It supports separate source/target vocabularies and shared vocabularies, chooses
-the quantization setting from the model filename, and caches the loaded model.
-No pivot translation is performed.
+The runtime is bundled with the application; translation models are installed
+as independent language-direction packages. Additional model directions are
+downloaded only after an explicit user action. Installed packages must work
+fully offline.
 
-The native adapter is implemented in
-\`src/snaptranslate/core/translation/bergamot_engine.py\`. It is not yet wired
-into the desktop UI; the Argos adapter remains active until native runtime
-packaging and end-to-end model tests pass.
+See [bergamot-wasm-runtime.md](bergamot-wasm-runtime.md) for compatibility,
+implementation, and acceptance requirements.
 
-## Native runtime CI
+## Existing native adapter
 
-The Windows/Python 3.13 build workflow now runs on the runtime feature branch
-and on pull requests to main. It builds the pinned upstream C++ extension,
-initializes its service, and uploads the wheel as a short-lived CI artifact.
-The current CI build is AVX2-targeted and is only a build-host validation, not
-yet a universal Windows distribution. A portable CPU build or CPU-feature
-selection is still required before release.
+`src/snaptranslate/core/translation/bergamot_engine.py` is an experimental
+native-extension adapter with mocked unit tests. It is not the selected release
+runtime, is not wired into the desktop UI, and must not be treated as a working
+translation engine until a real native build and real-model test pass.
 
-## Model configuration
+## Model-store migration required
 
-The runtime config is generated locally after a model direction is downloaded.
-The model, vocabularies, and shortlist must all exist in the manifest directory.
-The model file suffix determines the supported GEMM precision:
-\`alphas\` uses \`int8shiftAlphaAll\`; other current Firefox model files use
-\`int8shiftAll\`.
+The existing `bergamot_model_store.py` reads Mozilla's legacy Google Cloud
+`models.json` catalog and decompresses gzip artifacts. Current Firefox source
+uses Remote Settings v2 collections, Bergamot WASM major version 4, language
+model major version 3, and zstd-compressed records. The catalog and downloader
+must be migrated and tested against current official records before shipping.
 
-## Current scope
+## Product constraints
 
-- Model registry and independent model storage: implemented.
-- Native Bergamot adapter and local config generation: implemented with mocked
-  runtime tests.
-- Native Windows build and real-model translation: pending CI and integration
-  acceptance.
-- Settings UI and default-engine switch: pending.
+- Default language directions: Chinese → English and English → Chinese.
+- Additional directions are opt-in downloads.
+- No English pivot is performed by SnapTranslate.
+- CPU execution is required; NVIDIA CUDA is not a product prerequisite.
+- No online translation API or hidden network access is permitted.
+- Preserve Mozilla Public License 2.0 notices for the runtime and model data.
