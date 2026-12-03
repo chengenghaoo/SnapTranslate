@@ -87,3 +87,114 @@ def test_model_store_uses_separate_directory_per_direction(tmp_path):
     en_ja = next(model for model in models if model.direction == ("en", "ja"))
     ja_en = next(model for model in models if model.direction == ("ja", "en"))
     assert store.model_path(en_ja) != store.model_path(ja_en)
+
+
+def test_download_decompresses_verifies_and_writes_manifest(tmp_path, monkeypatch):
+    import gzip
+    import hashlib
+    import json
+
+    import snaptranslate.core.translation.bergamot_model_store as store_module
+    from snaptranslate.core.translation.bergamot_model_store import (
+        BergamotArtifact,
+        BergamotModel,
+    )
+
+    payload = b"small model payload"
+    compressed = gzip.compress(payload)
+
+    class FakeResponse:
+        headers = {"Content-Length": str(len(compressed))}
+
+        def __init__(self):
+            self._stream = __import__("io").BytesIO(compressed)
+
+        def read(self, size=-1):
+            return self._stream.read(size)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            self._stream.close()
+
+    monkeypatch.setattr(store_module, "urlopen", lambda *_args, **_kwargs: FakeResponse())
+    model = BergamotModel(
+        source="en",
+        target="ja",
+        architecture="base-memory",
+        release_status="Release",
+        artifacts=(
+            BergamotArtifact(
+                name="model",
+                url="https://models.example.test/model.bin.gz",
+                filename="model.bin",
+                uncompressed_size=len(payload),
+                uncompressed_sha256=hashlib.sha256(payload).hexdigest(),
+            ),
+        ),
+        model_size=len(payload),
+        model_sha256=hashlib.sha256(payload).hexdigest(),
+        base_url="https://models.example.test",
+    )
+    store = BergamotModelStore(tmp_path)
+    destination = store.download(model)
+
+    assert (destination / "model.bin").read_bytes() == payload
+    manifest = json.loads((destination / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["license"] == "MPL-2.0"
+    assert manifest["files"]["model"] == "model.bin"
+    assert store.is_installed(model)
+
+
+def test_download_rejects_invalid_model_hash(tmp_path, monkeypatch):
+    import gzip
+    import io
+
+    import snaptranslate.core.translation.bergamot_model_store as store_module
+    from snaptranslate.core.translation.bergamot_model_store import (
+        BergamotArtifact,
+        BergamotModel,
+    )
+
+    compressed = gzip.compress(b"not the expected model")
+
+    class FakeResponse:
+        headers = {"Content-Length": str(len(compressed))}
+
+        def __init__(self):
+            self._stream = io.BytesIO(compressed)
+
+        def read(self, size=-1):
+            return self._stream.read(size)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            self._stream.close()
+
+    monkeypatch.setattr(store_module, "urlopen", lambda *_args, **_kwargs: FakeResponse())
+    model = BergamotModel(
+        source="ja",
+        target="en",
+        architecture="base",
+        release_status="Release Desktop",
+        artifacts=(
+            BergamotArtifact(
+                name="model",
+                url="https://models.example.test/model.bin.gz",
+                filename="model.bin",
+                uncompressed_sha256="0" * 64,
+            ),
+        ),
+        model_size=None,
+        model_sha256="0" * 64,
+        base_url="https://models.example.test",
+    )
+
+    import pytest
+
+    with pytest.raises(RuntimeError, match="SHA-256"):
+        BergamotModelStore(tmp_path).download(model)
+    assert not (tmp_path / "ja-en" / "base").exists()
