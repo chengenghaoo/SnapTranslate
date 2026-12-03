@@ -73,40 +73,21 @@ The script generates its own clean text images using installed Windows fonts, ru
 
 ## Real-world screenshot OCR validation
 
-The synthetic multilingual test checks clean text rendering only. For a more realistic evaluation, place 1–5 screenshots you actually want to translate in `artifacts/ocr_realworld/samples/` (for example, a webpage, a software dialog, or a game subtitle/UI). Then run:
+The synthetic multilingual test checks clean text rendering only. Generate three screenshot-style samples (a webpage, a desktop settings dialog, and a game subtitle scene), together with their exact ground-truth text:
+
+```powershell
+py scripts/generate_ocr_realworld_samples.py
+```
+
+The PNGs and `manifest.json` are written to `artifacts/ocr_realworld/samples/`. These are deterministic locally generated interface-like samples, not captures from third-party applications. Then run OCR and calculate CER:
 
 ```powershell
 py scripts/ocr_realworld_validation.py
 ```
 
-On the first run, the script creates a `manifest.json` template and exits. Edit that file so each case points to an image filename and contains the exact visible text in `expected`:
+The report is written to `artifacts/ocr_realworld/report.json`. It includes CER, detected region count, mean confidence, and inference time for each image. The script processes files locally and does not upload them. The three samples exercise mixed Chinese/English webpage text, small English UI labels, and Japanese subtitles over a game-like background. CER does not measure reading order or layout quality, so inspect the recognized output as well.
 
-```json
-{
-  "cases": [
-    {
-      "image": "webpage.png",
-      "language": "zh",
-      "expected": "请把截图里需要识别的文字准确抄写在这里",
-      "remove_whitespace": true
-    },
-    {
-      "image": "game.png",
-      "language": "ja",
-      "expected": "画面に表示されている文字をここに入力します"
-    },
-    {
-      "image": "dialog.png",
-      "language": "en",
-      "expected": "Paste the exact visible English text here."
-    }
-  ]
-}
-```
-
-Run the command again to evaluate the screenshots. The report is written to `artifacts/ocr_realworld/report.json`. The script reports CER, detected region count, mean confidence, and inference time for each image. It processes files locally and does not upload them. Keep screenshots representative; include small text, mixed languages, multiple paragraphs, or background interference if those reflect your normal use. CER does not measure reading order or layout quality, so inspect the recognized output as well.
-
-For an offline-cache check, first run OCR once while connected so the model files are cached. Then disconnect the network completely and run the same command again. A successful run without network access confirms that the current model cache is sufficient on that machine. Do not delete the PaddleX model cache during this check.
+For an offline-cache check, first run OCR once while connected so the model files are cached. Then disconnect the network completely and run the same validation command again. A successful run without network access confirms that the current model cache is sufficient on that machine. Do not delete the PaddleX model cache during this check.
 
 ## OCR service smoke test
 
