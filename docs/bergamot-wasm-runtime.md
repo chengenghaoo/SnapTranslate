@@ -1,0 +1,93 @@
+# Bergamot WebAssembly runtime plan
+
+## Decision
+
+Use Mozilla's prebuilt Bergamot WebAssembly runtime rather than compiling a
+Python/C++ extension in SnapTranslate CI.
+
+The runtime will be embedded locally in the PySide6 application. Translation
+models remain separate, independently downloadable language-direction packages.
+The runtime and models must be pinned to compatible Mozilla releases.
+
+This preserves the product design:
+
+- The installer contains the application and its translation runtime.
+- The initial model pack contains only the selected default directions.
+- Additional directions are downloaded only after the user requests them.
+- Installed model packages remain usable without network access.
+- Each direction is independent. No English pivot is performed by SnapTranslate.
+
+## Why WebAssembly
+
+Mozilla documents Bergamot as a WebAssembly translation engine and ships the
+engine to Firefox through Remote Settings. This avoids compiling the full native
+C++ project and its vcpkg dependencies for every application build.
+
+Official references:
+
+- Firefox Bergamot engine overview:
+  https://firefox-source-docs.mozilla.org/toolkit/components/translations/resources/03_bergamot.html
+- Firefox translation model/runtime versioning:
+  https://firefox-source-docs.mozilla.org/toolkit/components/translations/resources/02_contributing.html
+- Upstream WASM JavaScript API:
+  https://github.com/browsermt/bergamot-translator/tree/main/wasm
+- Mozilla Firefox implementation:
+  https://github.com/mozilla-firefox/firefox/tree/main/toolkit/components/translations
+
+## Compatibility requirements
+
+The Firefox source currently declares Bergamot WASM major version 4 and
+language-model major version 3. The model/runtime records use the newer
+Remote Settings v2 collections and zstd-compressed artifacts. The old
+Google Cloud `models.json` + gzip-only model-store implementation is a legacy
+format and must not be assumed compatible with current records.
+
+Before implementation is accepted:
+
+1. Read the official Remote Settings records for the runtime and model catalog.
+2. Pin the exact runtime glue and WASM binary from the same release.
+3. Verify runtime/model major-version compatibility.
+4. Implement zstd decompression and checksum verification for model artifacts.
+5. Keep direct language directions only; do not silently pivot through English.
+
+## PySide6 integration proof of concept
+
+Investigate hosting the official JavaScript/WASM engine inside a local,
+hidden Qt WebEngine page. The application remains a Python/PySide6 desktop app;
+Qt WebEngine is only the translation runtime host.
+
+The proof of concept must establish:
+
+- Qt WebEngine can load the pinned local JS glue and WASM without remote requests.
+- The engine can load one real Mozilla model package from the local model store.
+- A Python-to-JavaScript bridge can submit text and return the translated text.
+- Translation runs on CPU and does not require an NVIDIA GPU.
+- The bridge can report load/translation errors and release worker resources.
+- No translation text or model data is sent to a remote service.
+
+If Qt WebEngine adds unacceptable installer size or cannot run reliably on
+supported Windows systems, stop and compare a maintained Python/CTranslate2
+adapter as a fallback. Do not adopt an unverified third-party package as the
+default engine.
+
+## Acceptance tests
+
+1. Runtime initialization succeeds from bundled local files.
+2. A model package can be downloaded, hash-verified, installed atomically, and
+   loaded from disk.
+3. Translate a fixed Chinese-to-English sample successfully.
+4. Translate a fixed English-to-Chinese sample successfully.
+5. Disable network access and repeat both translations successfully.
+6. Missing directions produce a clear install-model prompt; no pivot occurs.
+7. A corrupt or incompatible model is rejected without damaging installed data.
+8. Closing the translation service releases the WebEngine page and worker.
+
+## Current status
+
+- Official model catalog and gzip-era model store: implemented, but needs
+  migration to current Remote Settings v2/zstd records.
+- Native Python extension adapter: experimental only; not selected for release.
+- Native C++ build workflow: removed from this feature branch to avoid repeated
+  long-running dependency builds.
+- WebAssembly runtime host: not yet implemented.
+- Real-model end-to-end translation: pending.
