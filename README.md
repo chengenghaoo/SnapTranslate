@@ -60,6 +60,16 @@ py main.py
 py -m pytest -v
 ```
 
+## Multilingual OCR validation
+
+After installing the OCR extra, run the reproducible Chinese, English, and Japanese validation:
+
+```powershell
+py scripts/ocr_validation.py
+```
+
+The script generates its own clean text images using installed Windows fonts, runs PaddleOCR, calculates character error rate (CER), and writes a JSON report to `artifacts/ocr_validation/report.json`. It ignores whitespace for Chinese/Japanese and normalizes English whitespace and letter case. The 5% CER threshold is a project target for these clean synthetic samples, not a general OCR accuracy guarantee. The first call loads/warm-ups the models; model files must already be cached for a fully offline run.
+
 ## OCR service smoke test
 
 After installing the OCR extra, run this command with a local image:
