@@ -79,7 +79,7 @@ The synthetic multilingual test checks clean text rendering only. Generate three
 py scripts/generate_ocr_realworld_samples.py
 ```
 
-The PNGs and `manifest.json` are written to `artifacts/ocr_realworld/samples/`. These are deterministic locally generated interface-like samples, not captures from third-party applications. Then run OCR and calculate CER:
+The PNGs and `manifest.json` are written to `artifacts/ocr_realworld/samples/`. Each visible text label is drawn through one helper that also records the exact same string; the manifest `expected` text is assembled from those recorded draw calls, so the image content and ground truth cannot drift through separately maintained text copies. The webpage button uses English-only text to avoid platform-dependent missing-glyph boxes. These are deterministic locally generated interface-like samples, not captures from third-party applications. Then run OCR and calculate CER:
 
 ```powershell
 py scripts/ocr_realworld_validation.py
