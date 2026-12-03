@@ -1,4 +1,4 @@
-"""PaddleOCR 3.x adapter using the PaddlePaddle CPU inference backend."""
+"PaddleOCR 3.x adapter using the PaddlePaddle CPU inference backend."
 
 from __future__ import annotations
 
@@ -103,8 +103,8 @@ class PaddleOCREngine:
             import paddle  # noqa: F401
         except ImportError as exc:
             raise RuntimeError(
-                "PaddlePaddle CPU is not installed. Install OCR dependencies with: "
-                "py -m pip install -e ".[ocr]"."
+                'PaddlePaddle CPU is not installed. Install OCR dependencies with: '
+                'py -m pip install -e ".[ocr]".'
             ) from exc
 
         self._pipeline = PaddleOCR(
