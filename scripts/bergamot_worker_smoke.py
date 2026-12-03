@@ -20,7 +20,7 @@ from threading import Thread
 os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-gpu --no-sandbox")
 
 from PySide6.QtCore import QTimer, QUrl
-from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile
+from PySide6.QtWebEngineCore import QWebEnginePage
 from PySide6.QtWidgets import QApplication
 
 
@@ -83,8 +83,9 @@ def main() -> int:
     server_thread.start()
 
     app = QApplication(sys.argv)
-    profile = QWebEngineProfile("SnapTranslateBergamotSmoke", app)
-    page = QWebEnginePage(profile, app)
+    # Use Qt's application-wide default profile. It outlives this temporary
+    # page, avoiding a separate profile teardown race in this short-lived test.
+    page = QWebEnginePage(app)
     completed = False
     exit_code = 1
     timeout = QTimer()
@@ -99,13 +100,12 @@ def main() -> int:
         timeout.stop()
         if result is not None:
             print(json.dumps(result, ensure_ascii=False))
-        # Destroy the page first, then its dedicated profile. Keep the Qt event
-        # loop running until both QObject destruction signals have fired.
+        # The default profile outlives this page. Exit as soon as the page has
+        # actually been destroyed rather than waiting on profile shutdown.
         page.stop()
         page.deleteLater()
 
-    page.destroyed.connect(lambda: profile.deleteLater())
-    profile.destroyed.connect(lambda: app.exit(exit_code))
+    page.destroyed.connect(lambda: app.exit(exit_code))
 
     def poll_result() -> None:
         page.runJavaScript(
