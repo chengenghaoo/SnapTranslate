@@ -13,12 +13,14 @@ class GlobalHotkey(QObject, QAbstractNativeEventFilter):
     """Register a system-wide shortcut on Windows and emit activated when pressed."""
 
     activated = Signal()
-    HOTKEY_ID = 0x5354
+    _next_hotkey_id = 0x5354
 
     def __init__(self, shortcut: str) -> None:
         QObject.__init__(self)
         QAbstractNativeEventFilter.__init__(self)
         self.shortcut = shortcut
+        self.hotkey_id = GlobalHotkey._next_hotkey_id
+        GlobalHotkey._next_hotkey_id += 1
         self._registered = False
         self._app = QApplication.instance()
         if self._app is None:
@@ -63,7 +65,7 @@ class GlobalHotkey(QObject, QAbstractNativeEventFilter):
     def _register_windows(self) -> None:
         modifiers, key = self._parse_shortcut(self.shortcut)
         user32 = ctypes.windll.user32
-        if not user32.RegisterHotKey(None, self.HOTKEY_ID, modifiers, key):
+        if not user32.RegisterHotKey(None, self.hotkey_id, modifiers, key):
             raise RuntimeError(
                 f"无法注册全局快捷键 {self.shortcut}，可能已被其他程序占用。"
             )
