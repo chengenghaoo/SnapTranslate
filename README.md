@@ -17,7 +17,7 @@ Offline OCR and translation desktop application for Windows, built entirely with
 ## Requirements
 
 - Windows 10 or Windows 11
-- Python 3.14 (64-bit)
+- Python 3.13 (64-bit)
 - Git
 
 ## Development setup
@@ -25,8 +25,8 @@ Offline OCR and translation desktop application for Windows, built entirely with
 PowerShell:
 
 ```powershell
-py -3.14 -m venv .venv
-.\.venv\Scripts\Activate.ps1
+py -3.13 -m venv .venv
+.\\.venv\\Scripts\\Activate.ps1
 py -m pip install --upgrade pip
 py -m pip install -r requirements.txt
 py -m pip install -e ".[dev]"
@@ -38,14 +38,14 @@ Install the OCR engine as an additional extra:
 py -m pip install -e ".[ocr]"
 ```
 
-The OCR extra uses PaddleOCR 3.5 with its ONNX Runtime backend. It intentionally does not install PaddlePaddle, whose current Windows wheels do not cover this project's Python 3.14 environment. See the official [PaddleOCR inference engine guide](https://www.paddleocr.ai/main/en/version3.x/inference_deployment/local_inference/inference_engine.html).
+The OCR extra uses PaddleOCR 3.5 with its ONNX Runtime backend. Python 3.13 is the project's current development target for compatibility with the OCR dependency stack. See the official [PaddleOCR inference engine guide](https://www.paddleocr.ai/main/en/version3.x/inference_deployment/local_inference/inference_engine.html).
 
 If PowerShell blocks virtual-environment activation, use the environment's Python directly:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
-.\.venv\Scripts\python.exe -m pip install -e ".[ocr]"
+.\\.venv\\Scripts\\python.exe -m pip install -r requirements.txt
+.\\.venv\\Scripts\\python.exe -m pip install -e ".[dev]"
+.\\.venv\\Scripts\\python.exe -m pip install -e ".[ocr]"
 ```
 
 ## Run
