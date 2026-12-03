@@ -28,6 +28,9 @@ ocr = [
 translation = [
     "argostranslate>=1.9,<2",
 ]
+bergamot-build = [
+    "zstandard>=0.23,<1",
+]
 
 [tool.setuptools]
 package-dir = {"" = "src"}
