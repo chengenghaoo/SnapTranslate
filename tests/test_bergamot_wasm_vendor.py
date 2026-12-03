@@ -14,7 +14,7 @@ def test_vendored_bergamot_glue_is_pinned_to_firefox_v060():
     glue_path = ROOT / "vendor/bergamot/bergamot-translator.js"
     glue = glue_path.read_text(encoding="utf-8")
     assert 'BERGAMOT_VERSION_FULL = "v0.6.0+eea6e5a8"' in glue
-    assert re.search(r"Mozilla Public\s+License", glue)
+    assert re.search(r"Mozilla Public\s+\*\s+License", glue)
     expected = load_lock()["glue"]["sha256"]
     assert hashlib.sha256(glue_path.read_bytes()).hexdigest() == expected
 
