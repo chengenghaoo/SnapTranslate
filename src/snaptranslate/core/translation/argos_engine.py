@@ -80,15 +80,7 @@ class ArgosTranslationEngine:
         if direct is not None:
             return direct.translate(content)
 
-        if source != "en" and target != "en":
-            if "en" not in languages:
-                raise RuntimeError("缺少英文中转语言包，无法完成中文与日文互译。")
-            to_english = languages[source].get_translation(languages["en"])
-            from_english = languages["en"].get_translation(languages[target])
-            if to_english is not None and from_english is not None:
-                return from_english.translate(to_english.translate(content))
-
         raise RuntimeError(
-            f"当前未安装 {source} → {target} 的可用离线翻译路径。"
-            "请检查语言包是否完整安装。"
+            f"当前未安装 {source} → {target} 的直译模型。"
+            "SnapTranslate 不会自动通过其他语言中转，请在模型管理中安装对应方向。"
         )
