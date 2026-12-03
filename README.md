@@ -38,13 +38,22 @@ Install the OCR engine and the offline translation engine as optional extras:
 py -m pip install -e ".[ocr,translation]"
 ```
 
-Install the Chinese/English/Japanese translation language packages (internet required for this one-time setup):
+Install only the translation direction you need. The installer skips packages already installed:
 
 ```powershell
+# Interactive selection
 py scripts/install_translation_models.py
+
+# Install exactly one direction
+py scripts/install_translation_models.py --from zh --to en
+
+# Inspect installation status
+py scripts/install_translation_models.py --list
 ```
 
-The app uses local Argos Translate packages after installation. Chinese ↔ Japanese translation is routed through English when a direct package is unavailable. Translation quality is model-dependent; verify it with representative text before relying on it.
+Each direction is an independent optional package; installing Chinese → English does not install English → Chinese. The installer does not download all directions automatically. Direct Chinese ↔ Japanese availability depends on the Argos catalog; an English-pivot route must not be assumed to have equivalent quality.
+
+Argos is the current implementation baseline, not the final model decision. See [docs/translation-model-selection.md](docs/translation-model-selection.md) for licensing, size, quality, and CPU evaluation criteria.
 
 The OCR extra uses PaddleOCR 3.5 with PaddlePaddle 3.2.0 on CPU. The default PP-OCRv5 mobile models trade some accuracy for lower CPU latency compared with server models. Python 3.13 is the project's current development target. See the official [PaddleOCR installation guide](https://www.paddleocr.ai/v3.5.0/en/version3.x/paddlepaddle_installation.html).
 
