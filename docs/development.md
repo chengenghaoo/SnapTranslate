@@ -25,6 +25,15 @@ The service returns a list of `OCRTextRegion` objects. Each object contains:
 
 The service is lazy-loaded so importing the desktop application does not initialize the OCR runtime or download models.
 
+## Phase 3 — screenshot capture and OCR workflow
+
+- Select a region from the virtual desktop with a transparent Qt overlay; Escape cancels.
+- Capture the selected rectangle locally with MSS and Pillow.
+- Run PaddleOCR in a dedicated QThread; never block the UI thread with inference.
+- Windows global shortcut uses the native RegisterHotKey API; default is Ctrl+Shift+S.
+- Shortcut preference is persisted through QSettings and unregistered on application exit.
+- The first version supports one rectangular selection on the virtual desktop. Mixed-DPI multi-monitor validation remains a manual acceptance item.
+
 ## Engineering rules
 
 - Keep UI code under `src/snaptranslate/ui/`.
