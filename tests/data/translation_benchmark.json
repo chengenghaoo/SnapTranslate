@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "description": "Fixed smoke corpus for manual translation quality review; references are review aids, not machine-scored ground truth.",
+  "cases": [
+    {
+      "id": "zh-en-01",
+      "source": "zh",
+      "target": "en",
+      "input": "请在设置中选择需要安装的翻译语言包。",
+      "reference": "Please select the translation language packages you need to install in Settings."
+    },
+    {
+      "id": "zh-en-02",
+      "source": "zh",
+      "target": "en",
+      "input": "截图内容只在本地处理，不会上传到服务器。",
+      "reference": "Screenshot content is processed locally only and is not uploaded to a server."
+    },
+    {
+      "id": "en-zh-01",
+      "source": "en",
+      "target": "zh",
+      "input": "Your translation models are stored on this device.",
+      "reference": "你的翻译模型存储在这台设备上。"
+    },
+    {
+      "id": "en-zh-02",
+      "source": "en",
+      "target": "zh",
+      "input": "Please select a source language before continuing.",
+      "reference": "请先选择源语言，然后继续。"
+    },
+    {
+      "id": "ja-en-01",
+      "source": "ja",
+      "target": "en",
+      "input": "翻訳モデルをインストールすると、オフラインで使用できます。",
+      "reference": "After installing the translation model, you can use it offline."
+    },
+    {
+      "id": "ja-en-02",
+      "source": "ja",
+      "target": "en",
+      "input": "このアプリは画像内の文字を認識して翻訳します。",
+      "reference": "This app recognizes and translates text in images."
+    },
+    {
+      "id": "en-ja-01",
+      "source": "en",
+      "target": "ja",
+      "input": "Choose only the languages you actually need.",
+      "reference": "必要な言語だけを選択してください。"
+    },
+    {
+      "id": "en-ja-02",
+      "source": "en",
+      "target": "ja",
+      "input": "Your files remain on your computer.",
+      "reference": "ファイルはお使いのコンピューター内に保存されます。"
+    },
+    {
+      "id": "zh-ja-01",
+      "source": "zh",
+      "target": "ja",
+      "input": "请先保存设置，然后重新启动软件。",
+      "reference": "設定を保存してから、ソフトウェアを再起動してください。"
+    },
+    {
+      "id": "zh-ja-02",
+      "source": "zh",
+      "target": "ja",
+      "input": "这张图片中的文字无法识别。",
+      "reference": "この画像内の文字を認識できません。"
+    },
+    {
+      "id": "ja-zh-01",
+      "source": "ja",
+      "target": "zh",
+      "input": "設定を変更するには、右上のボタンを押してください。",
+      "reference": "要更改设置，请按右上角的按钮。"
+    },
+    {
+      "id": "ja-zh-02",
+      "source": "ja",
+      "target": "zh",
+      "input": "この機能はインターネット接続なしで利用できます。",
+      "reference": "此功能无需连接互联网即可使用。"
+    }
+  ]
+}
