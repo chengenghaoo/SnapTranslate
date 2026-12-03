@@ -1,0 +1,77 @@
+"""Offline translation adapter backed by locally installed Argos Translate packages."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+
+LANGUAGES = {
+    "中文": "zh",
+    "English": "en",
+    "日本語": "ja",
+}
+
+
+@dataclass(frozen=True, slots=True)
+class TranslationStatus:
+    available: bool
+    installed_languages: tuple[str, ...]
+
+
+class ArgosTranslationEngine:
+    """Translate locally without network access after language packages are installed."""
+
+    def __init__(self) -> None:
+        self._argostranslate: Any | None = None
+
+    def _load(self) -> Any:
+        if self._argostranslate is None:
+            try:
+                import argostranslate.translate as translate
+            except ImportError as exc:
+                raise RuntimeError(
+                    '离线翻译组件未安装。请运行：py -m pip install -e ".[translation]"'
+                ) from exc
+            self._argostranslate = translate
+        return self._argostranslate
+
+    def status(self) -> TranslationStatus:
+        try:
+            translate = self._load()
+        except RuntimeError:
+            return TranslationStatus(False, ())
+        languages = tuple(language.code for language in translate.get_installed_languages())
+        return TranslationStatus(True, languages)
+
+    def translate(self, text: str, source: str, target: str) -> str:
+        """Translate using a direct package or pivot through English."""
+        content = text.strip()
+        if not content:
+            return ""
+        if source == target:
+            return content
+
+        translate = self._load()
+        languages = {language.code: language for language in translate.get_installed_languages()}
+        if source not in languages or target not in languages:
+            missing = [code for code in (source, target) if code not in languages]
+            raise RuntimeError(
+                "缺少本地翻译语言包（" + ", ".join(missing) +
+                "）。请先运行：py scripts/install_translation_models.py"
+            )
+
+        direct = languages[source].get_translation(languages[target])
+        if direct is not None:
+            return direct.translate(content)
+
+        if source != "en" and target != "en":
+            to_english = languages[source].get_translation(languages["en"])
+            from_english = languages["en"].get_translation(languages[target])
+            if to_english is not None and from_english is not None:
+                return from_english.translate(to_english.translate(content))
+
+        raise RuntimeError(
+            f"当前未安装 {source} → {target} 的可用离线翻译路径。"
+            "请检查语言包是否完整安装。"
+        )
