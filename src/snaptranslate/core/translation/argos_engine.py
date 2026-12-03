@@ -66,6 +66,8 @@ class ArgosTranslationEngine:
             return direct.translate(content)
 
         if source != "en" and target != "en":
+            if "en" not in languages:
+                raise RuntimeError("缺少英文中转语言包，无法完成中文与日文互译。")
             to_english = languages[source].get_translation(languages["en"])
             from_english = languages["en"].get_translation(languages[target])
             if to_english is not None and from_english is not None:
