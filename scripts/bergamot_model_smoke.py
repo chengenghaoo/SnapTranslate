@@ -14,6 +14,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
+import signal
 import sys
 from threading import Thread
 from urllib.parse import unquote, urlsplit
@@ -273,13 +274,27 @@ def main() -> int:
     page.setHtml(build_html(file_map, precision), QUrl(base_url))
     timeout.start(300000)
 
+    def force_interrupt(_signum: int, _frame: object) -> None:
+        # Qt WebEngine can hold the Windows console process during teardown.
+        # This is a standalone diagnostic script, so Ctrl+C should terminate it
+        # immediately instead of leaving Chromium child processes behind.
+        print("\\n收到 Ctrl+C，正在强制结束模型测试进程。", flush=True)
+        os._exit(130)
+
+    signal.signal(signal.SIGINT, force_interrupt)
+
     try:
-        return app.exec()
+        app.exec()
     finally:
         page.stop()
         server.shutdown()
         server.server_close()
         server_thread.join(timeout=2)
+
+    # Avoid Qt WebEngine's deferred QObject/profile destruction hanging the
+    # short-lived CLI process after the test result has already been printed.
+    # All explicit server cleanup above has completed before this hard exit.
+    os._exit(exit_code)
 
 
 if __name__ == "__main__":
