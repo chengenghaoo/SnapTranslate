@@ -45,6 +45,8 @@ class MainWindow(QMainWindow):
         self._hotkey: GlobalHotkey | None = None
         self._worker_thread: QThread | None = None
         self._worker: ScreenshotTranslationWorker | TextTranslationWorker | None = None
+        self._active_text_output: QPlainTextEdit | None = None
+        self._active_text_status: QLabel | None = None
         self._temporary_image: Path | None = None
 
         self.pages = QStackedWidget()
@@ -431,6 +433,8 @@ class MainWindow(QMainWindow):
             return
         output.clear()
         status.setText("正在本地翻译…")
+        self._active_text_output = output
+        self._active_text_status = status
         button.setEnabled(False)
         thread = QThread(self)
         worker = TextTranslationWorker(
@@ -455,9 +459,8 @@ class MainWindow(QMainWindow):
             )
             worker.failed.connect(self._on_screenshot_failed)
         else:
-            worker.finished.connect(worker.output.setPlainText)
-            worker.finished.connect(lambda text: worker.status.setText("翻译完成"))
-            worker.failed.connect(lambda message: worker.status.setText(f"翻译失败：{message}"))
+            worker.finished.connect(self._on_text_translation_finished)
+            worker.failed.connect(self._on_text_translation_failed)
         worker.failed.connect(self._on_worker_error)
         thread.finished.connect(worker.deleteLater)
         thread.finished.connect(self._on_worker_thread_finished)
@@ -466,6 +469,16 @@ class MainWindow(QMainWindow):
         self._worker = worker
         self._active_button = button
         thread.start()
+
+    def _on_text_translation_finished(self, text: str) -> None:
+        if self._active_text_output is not None:
+            self._active_text_output.setPlainText(text)
+        if self._active_text_status is not None:
+            self._active_text_status.setText("翻译完成")
+
+    def _on_text_translation_failed(self, message: str) -> None:
+        if self._active_text_status is not None:
+            self._active_text_status.setText(f"翻译失败：{message}")
 
     def _on_screenshot_progress(self, message: str) -> None:
         self.workflow_status.setText(message)
@@ -489,6 +502,8 @@ class MainWindow(QMainWindow):
             self._temporary_image = None
         self._worker_thread = None
         self._worker = None
+        self._active_text_output = None
+        self._active_text_status = None
 
     def _refresh_translation_status(self) -> None:
         status = self.translation_engine.status()
