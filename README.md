@@ -64,9 +64,9 @@ Install the OCR engine and the offline translation engine as optional extras:
 py -m pip install -e ".[ocr,translation]"
 ```
 
-The translation workspace defaults to **automatic Chinese ↔ English translation**: Chinese input is translated to English, and English input is translated to Chinese. Other target languages can be selected explicitly after their model direction is installed.
+The translation workspace currently detects the source language automatically and defaults to translating into English. Users can select another target language when its direct model is installed.
 
-The Settings page includes an in-app model manager. Refresh the catalog while online, select a direction, and download it; the download runs in a background thread so the interface remains responsive. Models remain installed locally and can be used offline.
+The current Settings-page model manager still belongs to the legacy Argos adapter. It is being replaced by the Bergamot model catalog/store; the new catalog and downloader are implemented, but the Settings UI and inference runtime are not connected yet.
 
 For developer testing, you can still install only the translation direction you need from PowerShell. The installer skips packages already installed:
 
