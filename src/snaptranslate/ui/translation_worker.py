@@ -123,6 +123,5 @@ class ModelManagementWorker(QObject):
                 )
                 rows.append((direction.source, direction.target, direction.label, status))
             self.catalog_ready.emit(rows)
-            self.progress.emit("模型列表已更新")
         except Exception as exc:
             self.failed.emit(str(exc))
