@@ -78,3 +78,51 @@ class TextTranslationWorker(QObject):
             self.finished.emit(self.engine.translate(self.text, self.source, self.target))
         except Exception as exc:
             self.failed.emit(str(exc))
+
+
+class ModelManagementWorker(QObject):
+    """Refresh the optional model catalog or install one selected direction."""
+
+    progress = Signal(str)
+    catalog_ready = Signal(object)
+    failed = Signal(str)
+
+    def __init__(self, action: str, source: str = "", target: str = "") -> None:
+        super().__init__()
+        self.action = action
+        self.source = source
+        self.target = target
+
+    @Slot()
+    def run(self) -> None:
+        from snaptranslate.core.translation.argos_package_manager import (
+            ArgosPackageManager,
+            SUPPORTED_DIRECTIONS,
+        )
+
+        manager = ArgosPackageManager()
+        try:
+            self.progress.emit("正在连接模型目录…")
+            manager.refresh_catalog()
+            if self.action == "install":
+                self.progress.emit("正在准备下载所选语言模型…")
+                manager.install_direction(
+                    self.source,
+                    self.target,
+                    on_status=self.progress.emit,
+                )
+            installed = manager.installed_directions()
+            available = manager.available_directions()
+            rows = []
+            for direction in SUPPORTED_DIRECTIONS:
+                pair = (direction.source, direction.target)
+                status = (
+                    "已安装" if pair in installed
+                    else "可下载" if pair in available
+                    else "暂不可用"
+                )
+                rows.append((direction.source, direction.target, direction.label, status))
+            self.catalog_ready.emit(rows)
+            self.progress.emit("模型列表已更新")
+        except Exception as exc:
+            self.failed.emit(str(exc))
