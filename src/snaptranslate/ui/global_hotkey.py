@@ -1,0 +1,93 @@
+"""Windows global hotkey registration using RegisterHotKey."""
+
+from __future__ import annotations
+
+import ctypes
+import os
+
+from PySide6.QtCore import QAbstractNativeEventFilter, QObject, Signal
+from PySide6.QtWidgets import QApplication
+
+
+class GlobalHotkey(QObject, QAbstractNativeEventFilter):
+    """Register a system-wide shortcut on Windows and emit activated when pressed."""
+
+    activated = Signal()
+    HOTKEY_ID = 0x5354
+
+    def __init__(self, shortcut: str) -> None:
+        QObject.__init__(self)
+        QAbstractNativeEventFilter.__init__(self)
+        self.shortcut = shortcut
+        self._registered = False
+        self._app = QApplication.instance()
+        if self._app is None:
+            raise RuntimeError("QApplication must exist before registering a global shortcut.")
+        if os.name == "nt":
+            self._register_windows()
+        else:
+            raise RuntimeError("Global shortcuts are currently supported on Windows only.")
+
+    @staticmethod
+    def _parse_shortcut(shortcut: str) -> tuple[int, int]:
+        parts = [part.strip().lower() for part in shortcut.split("+") if part.strip()]
+        if not parts:
+            raise ValueError("快捷键不能为空。")
+        modifiers = 0x4000  # MOD_NOREPEAT
+        key_name = parts[-1]
+        for modifier in parts[:-1]:
+            if modifier in {"ctrl", "control"}:
+                modifiers |= 0x0002
+            elif modifier == "alt":
+                modifiers |= 0x0001
+            elif modifier == "shift":
+                modifiers |= 0x0004
+            elif modifier in {"win", "meta"}:
+                modifiers |= 0x0008
+            else:
+                raise ValueError(f"不支持的快捷键修饰键：{modifier}")
+        if len(key_name) == 1:
+            key = ord(key_name.upper())
+        else:
+            names = {
+                "space": 0x20, "enter": 0x0D, "tab": 0x09,
+                **{f"f{i}": 0x70 + i - 1 for i in range(1, 13)},
+            }
+            if key_name not in names:
+                raise ValueError(f"不支持的按键：{key_name}")
+            key = names[key_name]
+        if len(parts) == 1:
+            raise ValueError("全局快捷键至少需要一个 Ctrl、Alt、Shift 或 Win 修饰键。")
+        return modifiers, key
+
+    def _register_windows(self) -> None:
+        modifiers, key = self._parse_shortcut(self.shortcut)
+        user32 = ctypes.windll.user32
+        if not user32.RegisterHotKey(None, self.HOTKEY_ID, modifiers, key):
+            raise RuntimeError(
+                f"无法注册全局快捷键 {self.shortcut}，可能已被其他程序占用。"
+            )
+        self._registered = True
+        self._app.installNativeEventFilter(self)
+
+    def nativeEventFilter(self, event_type, message):  # noqa: N802
+        if event_type in (b"windows_generic_MSG", b"windows_dispatcher_MSG"):
+            msg = ctypes.cast(int(message), ctypes.POINTER(_MSG)).contents
+            if msg.message == 0x0312 and msg.wParam == self.HOTKEY_ID:
+                self.activated.emit()
+                return True, 0
+        return False, 0
+
+    def close(self) -> None:
+        if self._registered:
+            self._app.removeNativeEventFilter(self)
+            ctypes.windll.user32.UnregisterHotKey(None, self.HOTKEY_ID)
+            self._registered = False
+
+
+class _MSG(ctypes.Structure):
+    _fields_ = [
+        ("hwnd", ctypes.c_void_p), ("message", ctypes.c_uint),
+        ("wParam", ctypes.c_size_t), ("lParam", ctypes.c_ssize_t),
+        ("time", ctypes.c_uint), ("pt_x", ctypes.c_long), ("pt_y", ctypes.c_long),
+    ]
