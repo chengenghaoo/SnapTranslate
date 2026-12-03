@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QThread, QSettings, Qt
+from PySide6.QtCore import QObject, QThread, QSettings, Qt
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -391,9 +391,8 @@ class MainWindow(QMainWindow):
             str(self.capture_source.currentData()),
             str(self.capture_target.currentData()),
         )
-        self._connect_worker(thread, worker)
         self.workflow_status.setText("正在启动 OCR…")
-        thread.start()
+        self._connect_worker(thread, worker)
 
     def _translate_current_ocr(self) -> None:
         text = self.ocr_output.toPlainText().strip()
@@ -438,7 +437,6 @@ class MainWindow(QMainWindow):
             text, self.translation_engine, source, target, output, status
         )
         self._connect_worker(thread, worker, button)
-        thread.start()
 
     def _connect_worker(
         self, thread: QThread, worker: QObject,
@@ -459,7 +457,7 @@ class MainWindow(QMainWindow):
         else:
             worker.finished.connect(worker.output.setPlainText)
             worker.finished.connect(lambda text: worker.status.setText("翻译完成"))
-            worker.failed.connect(lambda message: worker.status.setText(message))
+            worker.failed.connect(lambda message: worker.status.setText(f"翻译失败：{message}"))
         worker.failed.connect(self._on_worker_error)
         thread.finished.connect(worker.deleteLater)
         thread.finished.connect(self._on_worker_thread_finished)
