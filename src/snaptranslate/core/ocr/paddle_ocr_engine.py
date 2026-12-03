@@ -53,11 +53,14 @@ def parse_paddle_result(result: Any) -> list[OCRTextRegion]:
             continue
 
         raw_polygon = polygons[index] if index < len(polygons) else []
-        polygon = tuple(
-            (int(round(float(point[0]))), int(round(float(point[1]))))
-            for point in _as_list(raw_polygon)
-            if isinstance(point, (list, tuple)) and len(point) >= 2
-        )
+        points: list[tuple[int, int]] = []
+        for point in _as_list(raw_polygon):
+            coordinates = _as_list(point)
+            if len(coordinates) >= 2:
+                points.append(
+                    (int(round(float(coordinates[0]))), int(round(float(coordinates[1]))))
+                )
+
         raw_score = scores[index] if index < len(scores) else 0.0
         try:
             confidence = max(0.0, min(1.0, float(raw_score)))
@@ -67,7 +70,7 @@ def parse_paddle_result(result: Any) -> list[OCRTextRegion]:
         regions.append(
             OCRTextRegion(
                 text=normalized_text,
-                polygon=polygon,
+                polygon=tuple(points),
                 confidence=confidence,
             )
         )
@@ -94,7 +97,7 @@ class PaddleOCREngine:
         except ImportError as exc:
             raise RuntimeError(
                 "PaddleOCR is not installed. Install the OCR extra with "
-                ''py -m pip install -e ".[ocr]"\'.'
+                "'py -m pip install -e ".[ocr]"'."
             ) from exc
 
         self._pipeline = PaddleOCR(
