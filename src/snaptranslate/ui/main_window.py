@@ -452,11 +452,7 @@ class MainWindow(QMainWindow):
             worker.ocr_finished.connect(self.ocr_output.setPlainText)
             worker.translation_finished.connect(self.translation_output.setPlainText)
             worker.progress.connect(self._on_screenshot_progress)
-            worker.translation_finished.connect(
-                lambda text: self.translation_hint.setText(
-                    "翻译完成" if text else "没有识别到可翻译文字"
-                )
-            )
+            worker.translation_finished.connect(self._on_screenshot_translation_finished)
             worker.failed.connect(self._on_screenshot_failed)
         else:
             worker.finished.connect(worker.output.setPlainText)
@@ -479,6 +475,11 @@ class MainWindow(QMainWindow):
     def _on_text_translation_failed(self, message: str) -> None:
         if self._active_text_status is not None:
             self._active_text_status.setText(f"翻译失败：{message}")
+
+    def _on_screenshot_translation_finished(self, text: str) -> None:
+        self.translation_hint.setText(
+            "翻译完成" if text else "没有识别到可翻译文字"
+        )
 
     def _on_screenshot_progress(self, message: str) -> None:
         self.workflow_status.setText(message)
