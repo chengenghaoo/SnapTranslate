@@ -93,3 +93,18 @@ def test_translation_engine_auto_detects_english_and_keeps_english_target(monkey
     install_fake_argos(monkeypatch, [en])
 
     assert ArgosTranslationEngine().translate("Hello", "auto", "en") == "Hello"
+
+
+
+def test_translation_engine_does_not_pivot_when_direct_pair_missing(monkeypatch) -> None:
+    zh = FakeLanguage("zh", {"en": FakeTranslation("zh-en")})
+    en = FakeLanguage("en", {"ja": FakeTranslation("en-ja")})
+    ja = FakeLanguage("ja", {})
+    install_fake_argos(monkeypatch, [zh, en, ja])
+
+    try:
+        ArgosTranslationEngine().translate("你好", "zh", "ja")
+    except RuntimeError as exc:
+        assert "直译模型" in str(exc)
+    else:
+        raise AssertionError("Translation must not silently pivot through English")
