@@ -88,7 +88,7 @@ def main() -> int:
     source, target = direction
     started = monotonic()
     try:
-        changed = manager.install_direction(source, target, on_status=lambda message: print(message, flush=True))
+        changed = manager.install_direction(\n            source,\n            target,\n            on_status=lambda message: print(message, flush=True),\n        )
     except Exception as exc:
         print(f"安装失败：{exc}", flush=True)
         return 1
