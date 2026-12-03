@@ -42,7 +42,7 @@ def test_generated_sample_ground_truth_matches_every_drawn_text(monkeypatch) -> 
         monkeypatch.setattr(samples, "draw_label", recording_draw_label)
         case, _image = builder()
         assert case["expected"].splitlines() == rendered
-        assert case["expected"] == "\\n".join(rendered)
+        assert case["expected"] == "\n".join(rendered)
         monkeypatch.setattr(samples, "draw_label", original_draw_label)
 
 
