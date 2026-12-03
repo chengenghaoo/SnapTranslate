@@ -12,7 +12,7 @@ Offline OCR and translation desktop application for Windows, built entirely with
 
 ## Current status
 
-**Phase 2 — OCR engine integration in progress.** PaddleOCR 3.5 is integrated behind a lazy-loaded service using the PaddlePaddle CPU backend. The first model run requires a network connection to download model files; subsequent runs can work offline after the models are cached. OCR has not yet been validated against the project's Chinese, English, and Japanese test-image set.
+**Phase 3 — screenshot capture and OCR workflow implemented.** The desktop app now supports drag-to-select screenshots, background PaddleOCR inference, copying recognized text, and a configurable Windows global screenshot shortcut (default `Ctrl+Shift+S`). PaddleOCR 3.5 uses the PaddlePaddle CPU backend. The first model run requires a network connection to download model files; subsequent runs can work offline after the models are cached.
 
 ## Requirements
 
