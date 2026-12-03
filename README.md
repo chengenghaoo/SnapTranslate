@@ -53,7 +53,7 @@ py scripts/install_translation_models.py --list
 
 Each direction is an independent optional package; installing Chinese → English does not install English → Chinese. The installer does not download all directions automatically. Direct Chinese ↔ Japanese availability depends on the Argos catalog; an English-pivot route must not be assumed to have equivalent quality.
 
-Argos is the current implementation baseline, not the final model decision. See [docs/translation-model-selection.md](docs/translation-model-selection.md) for licensing, size, quality, and CPU evaluation criteria.
+Argos is the current implementation baseline, not the final model decision. See [docs/translation-model-selection.md](docs/translation-model-selection.md) for licensing, size, quality, and CPU evaluation criteria. After installing a direction, run `py scripts/translation_benchmark.py` to generate a local translation review report.
 
 The OCR extra uses PaddleOCR 3.5 with PaddlePaddle 3.2.0 on CPU. The default PP-OCRv5 mobile models trade some accuracy for lower CPU latency compared with server models. Python 3.13 is the project's current development target. See the official [PaddleOCR installation guide](https://www.paddleocr.ai/v3.5.0/en/version3.x/paddlepaddle_installation.html).
 
