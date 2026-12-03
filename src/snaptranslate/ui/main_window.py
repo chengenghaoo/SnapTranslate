@@ -308,8 +308,8 @@ class MainWindow(QMainWindow):
             item.setObjectName("muted")
             model_layout.addWidget(item)
         install_hint = QLabel(
-            '安装翻译组件：py -m pip install -e ".[translation]"，'
-            "然后运行 py scripts/install_translation_models.py（首次安装需要网络）。"
+            "翻译模型按方向单独安装：运行 py scripts/install_translation_models.py，"
+            "可交互选择需要的语言方向；也可以用 --list 查看安装状态。"
         )
         install_hint.setWordWrap(True)
         install_hint.setObjectName("muted")
