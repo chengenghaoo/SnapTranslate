@@ -79,21 +79,17 @@ def test_detect_source_language_for_supported_scripts() -> None:
     assert detect_source_language("Hello world") == "en"
 
 
-def test_translation_engine_auto_bilingual_mode_switches_direction(monkeypatch) -> None:
+
+def test_translation_engine_auto_detects_chinese_and_translates_to_english(monkeypatch) -> None:
     zh = FakeLanguage("zh", {"en": FakeTranslation("zh-en")})
-    en = FakeLanguage("en", {"zh": FakeTranslation("en-zh")})
+    en = FakeLanguage("en", {})
     install_fake_argos(monkeypatch, [zh, en])
 
-    engine = ArgosTranslationEngine()
-
-    assert engine.translate("你好", "auto", "auto_zh_en") == "zh-en(你好)"
-    assert engine.translate("Hello", "auto", "auto_zh_en") == "en-zh(Hello)"
+    assert ArgosTranslationEngine().translate("你好", "auto", "en") == "zh-en(你好)"
 
 
-def test_translation_engine_auto_bilingual_rejects_japanese() -> None:
-    try:
-        ArgosTranslationEngine().translate("こんにちは", "auto", "auto_zh_en")
-    except RuntimeError as exc:
-        assert "仅支持中文和英文" in str(exc)
-    else:
-        raise AssertionError("Expected Japanese to be rejected in bilingual mode")
+def test_translation_engine_auto_detects_english_and_keeps_english_target(monkeypatch) -> None:
+    en = FakeLanguage("en", {})
+    install_fake_argos(monkeypatch, [en])
+
+    assert ArgosTranslationEngine().translate("Hello", "auto", "en") == "Hello"
