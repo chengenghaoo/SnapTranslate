@@ -55,3 +55,15 @@ Record for each language test:
 - Peak memory use
 - Model cache size
 - Whether inference succeeds with network access disabled after model download
+
+
+## Phase 4 — offline translation and desktop workflow
+
+- The screenshot workspace presents OCR source text and translated output side by side.
+- The text translation page uses the same local translation engine.
+- Argos Translate is an optional dependency; install with `py -m pip install -e ".[translation]"`.
+- Install the four direction packages (zh↔en and ja↔en) once using `py scripts/install_translation_models.py`. This setup step needs internet; inference is local afterwards.
+- Chinese↔Japanese uses English as a pivot when no direct package is installed.
+- The UI exposes the global screenshot shortcut in Settings. Default: Ctrl+Shift+S.
+- OCR defaults to PP-OCRv5 mobile detection and recognition models to reduce CPU inference time. The first use downloads these model files; later use is offline.
+- Do not claim OCR or translation performance acceptance until measured on the user's actual screenshots and hardware. Record first-load time separately from warm inference time.
