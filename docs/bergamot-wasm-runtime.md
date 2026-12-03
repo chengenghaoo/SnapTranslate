@@ -36,19 +36,23 @@ Official references:
 
 ## Compatibility requirements
 
-The Firefox source currently declares Bergamot WASM major version 4 and
-language-model major version 3. The model/runtime records use the newer
-Remote Settings v2 collections and zstd-compressed artifacts. The old
-Google Cloud `models.json` + gzip-only model-store implementation is a legacy
-format and must not be assumed compatible with current records.
+The pinned Firefox runtime record uses Remote Settings v2 and a zstd-compressed
+WASM attachment. The language-model catalog is a separate distribution path:
+Mozilla's published Firefox Translations model documentation identifies a
+Google Cloud Storage model registry and compressed model artifacts. Do not
+assume that the runtime's Remote Settings/zstd transport also applies to the
+language models. The existing model-store parser must be checked against the
+live official catalog and each artifact's metadata before being treated as
+production-ready.
 
 Before implementation is accepted:
 
-1. Read the official Remote Settings records for the runtime and model catalog.
-2. Pin the exact runtime glue and WASM binary from the same release.
-3. Verify runtime/model major-version compatibility.
-4. Implement zstd decompression and checksum verification for model artifacts.
-5. Keep direct language directions only; do not silently pivot through English.
+1. Read the official Remote Settings record for the WASM runtime.
+2. Read the official model registry and verify its current schema and artifact compression.
+3. Pin the exact runtime glue and WASM binary from the same release.
+4. Verify runtime/model major-version compatibility.
+5. Implement the decompression and checksum verification required by each source.
+6. Keep direct language directions only; do not silently pivot through English.
 
 ## PySide6 integration proof of concept
 
@@ -93,11 +97,15 @@ default engine.
 
 ## Current status
 
-- Official model catalog and gzip-era model store: implemented, but needs
-  migration to current Remote Settings v2/zstd records.
+- Model catalog and gzip model-store parser: implemented against the published
+  Google Cloud registry shape; live catalog compatibility and artifact checksums
+  still need verification.
 - Native Python extension adapter: experimental only; not selected for release.
 - Native C++ build workflow: removed from this feature branch to avoid repeated
   long-running dependency builds.
 - Official WASM runtime artifact: pinned in `vendor/bergamot/engine.lock.json`; verified build-time fetcher added. The binary is generated locally/at packaging time and is not committed to Git.
-- WebAssembly runtime host: not yet implemented.
+- Dedicated Bergamot Web Worker: initial implementation added at
+  `vendor/bergamot/translation-worker.js`; it loads the pinned glue, accepts
+  model buffers, and exposes direct-pair translation messages. It is not yet
+  connected to a Python/Qt WebEngine host and has not run a real model.
 - Real-model end-to-end translation: pending. The Qt WebEngine/WASM/Worker smoke test passes on the target Windows machine; it currently tests an empty WASM module, not Bergamot inference.
