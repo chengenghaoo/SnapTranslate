@@ -61,3 +61,15 @@ source code or to unrelated third-party dependencies.
 The model catalog and local store are implemented in
 src/snaptranslate/core/translation/bergamot_model_store.py. The inference
 runtime and UI wiring are intentionally not marked complete yet.
+
+
+## Windows runtime compatibility checkpoint
+
+The upstream Python package on PyPI is an early-stage binding. Its latest
+published release is 0.4.5 from June 2022 and the published wheels shown on
+PyPI do not include Windows or CPython 3.13 builds. Therefore, SnapTranslate
+does not add it as a normal pip dependency yet. The next stage is to validate a
+native Windows build from the upstream C++ source in GitHub Actions. If that
+cannot be built and tested reliably, the fallback is the official Bergamot
+WebAssembly runtime embedded in the PySide6 application. The model catalog and
+store are independent of this runtime choice.
