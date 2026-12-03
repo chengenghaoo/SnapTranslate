@@ -8,14 +8,12 @@ from snaptranslate.core.translation.argos_engine import (
     detect_source_language,
 )
 
-
 class FakeTranslation:
     def __init__(self, prefix: str) -> None:
         self.prefix = prefix
 
     def translate(self, text: str) -> str:
         return f"{self.prefix}({text})"
-
 
 class FakeLanguage:
     def __init__(self, code: str, translations: dict[str, FakeTranslation]) -> None:
@@ -24,7 +22,6 @@ class FakeLanguage:
 
     def get_translation(self, target: "FakeLanguage") -> FakeTranslation | None:
         return self.translations.get(target.code)
-
 
 def install_fake_argos(monkeypatch, languages: list[FakeLanguage]) -> None:
     package = types.ModuleType("argostranslate")
@@ -35,7 +32,6 @@ def install_fake_argos(monkeypatch, languages: list[FakeLanguage]) -> None:
     monkeypatch.setitem(sys.modules, "argostranslate", package)
     monkeypatch.setitem(sys.modules, "argostranslate.translate", translate)
 
-
 def test_translation_engine_uses_direct_language_pair(monkeypatch) -> None:
     zh = FakeLanguage("zh", {"en": FakeTranslation("zh-en")})
     en = FakeLanguage("en", {})
@@ -45,21 +41,8 @@ def test_translation_engine_uses_direct_language_pair(monkeypatch) -> None:
 
     assert result == "zh-en(你好)"
 
-
-def test_translation_engine_pivots_through_english(monkeypatch) -> None:
-    zh = FakeLanguage("zh", {"en": FakeTranslation("zh-en")})
-    en = FakeLanguage("en", {"ja": FakeTranslation("en-ja")})
-    ja = FakeLanguage("ja", {})
-    install_fake_argos(monkeypatch, [zh, en, ja])
-
-    result = ArgosTranslationEngine().translate("你好", "zh", "ja")
-
-    assert result == "en-ja(zh-en(你好))"
-
-
 def test_translation_engine_returns_input_for_same_language() -> None:
     assert ArgosTranslationEngine().translate("hello", "en", "en") == "hello"
-
 
 def test_translation_engine_reports_missing_language_packages(monkeypatch) -> None:
     install_fake_argos(monkeypatch, [FakeLanguage("en", {})])
@@ -71,14 +54,10 @@ def test_translation_engine_reports_missing_language_packages(monkeypatch) -> No
     else:
         raise AssertionError("Expected missing language package error")
 
-
-
 def test_detect_source_language_for_supported_scripts() -> None:
     assert detect_source_language("これは日本語です") == "ja"
     assert detect_source_language("这是中文") == "zh"
     assert detect_source_language("Hello world") == "en"
-
-
 
 def test_translation_engine_auto_detects_chinese_and_translates_to_english(monkeypatch) -> None:
     zh = FakeLanguage("zh", {"en": FakeTranslation("zh-en")})
@@ -87,14 +66,11 @@ def test_translation_engine_auto_detects_chinese_and_translates_to_english(monke
 
     assert ArgosTranslationEngine().translate("你好", "auto", "en") == "zh-en(你好)"
 
-
 def test_translation_engine_auto_detects_english_and_keeps_english_target(monkeypatch) -> None:
     en = FakeLanguage("en", {})
     install_fake_argos(monkeypatch, [en])
 
     assert ArgosTranslationEngine().translate("Hello", "auto", "en") == "Hello"
-
-
 
 def test_translation_engine_does_not_pivot_when_direct_pair_missing(monkeypatch) -> None:
     zh = FakeLanguage("zh", {"en": FakeTranslation("zh-en")})
