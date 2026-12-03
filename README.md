@@ -12,7 +12,7 @@ Offline OCR and translation desktop application for Windows, built entirely with
 
 ## Current status
 
-**Phase 3 — screenshot capture and OCR workflow implemented.** The desktop app now supports drag-to-select screenshots, background PaddleOCR inference, copying recognized text, and a configurable Windows global screenshot shortcut (default `Ctrl+Shift+S`). PaddleOCR 3.5 uses the PaddlePaddle CPU backend. The first model run requires a network connection to download model files; subsequent runs can work offline after the models are cached.
+**Phase 4 — screenshot OCR and offline translation workflow in progress.** The desktop app now has a redesigned two-column screenshot translation workspace, a text translation page, and configurable global screenshot shortcut (default `Ctrl+Shift+S`). OCR uses the lighter PP-OCRv5 mobile detection/recognition models on CPU. Argos Translate is integrated as an optional local translation backend; install the language packages once, then translation runs offline. Real-machine performance and translation quality still require user acceptance testing.
 
 ## Requirements
 
@@ -32,13 +32,21 @@ py -m pip install -r requirements.txt
 py -m pip install -e ".[dev]"
 ```
 
-Install the OCR engine as an additional extra:
+Install the OCR engine and the offline translation engine as optional extras:
 
 ```powershell
-py -m pip install -e ".[ocr]"
+py -m pip install -e ".[ocr,translation]"
 ```
 
-The OCR extra uses PaddleOCR 3.5 with PaddlePaddle 3.2.0 on CPU. Python 3.13 is the project's current development target. See the official [PaddleOCR installation guide](https://www.paddleocr.ai/v3.5.0/en/version3.x/paddlepaddle_installation.html).
+Install the Chinese/English/Japanese translation language packages (internet required for this one-time setup):
+
+```powershell
+py scripts/install_translation_models.py
+```
+
+The app uses local Argos Translate packages after installation. Chinese ↔ Japanese translation is routed through English when a direct package is unavailable. Translation quality is model-dependent; verify it with representative text before relying on it.
+
+The OCR extra uses PaddleOCR 3.5 with PaddlePaddle 3.2.0 on CPU. The default PP-OCRv5 mobile models trade some accuracy for lower CPU latency compared with server models. Python 3.13 is the project's current development target. See the official [PaddleOCR installation guide](https://www.paddleocr.ai/v3.5.0/en/version3.x/paddlepaddle_installation.html).
 
 If PowerShell blocks virtual-environment activation, use the environment's Python directly:
 
