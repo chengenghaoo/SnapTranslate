@@ -41,7 +41,7 @@ Evaluate directions independently; do not assume a reverse direction or an Engli
 
 ## Benchmark protocol
 
-Use the same fixed test corpus for every candidate. Include short UI strings, full sentences, multi-sentence paragraphs, product names, numbers, punctuation, and mixed Latin/CJK text. Keep reference translations separate from model prompts.
+Use the same fixed test corpus for every candidate. The first small review corpus is stored at `tests/data/translation_benchmark.json` and covers all six directions. Run `py scripts/translation_benchmark.py` after installing one or more language directions; it writes actual output, route, latency, and errors to `artifacts/translation_benchmark/report.json`. The current corpus is a smoke-test starting point and must be expanded with longer paragraphs, product names, numbers, punctuation, and mixed Latin/CJK text before model acceptance. Keep reference translations separate from model prompts.
 
 For each direction, record:
 1. exact match is not required; a reviewer scores meaning preservation, fluency, terminology, and omissions on a 1–5 scale;
