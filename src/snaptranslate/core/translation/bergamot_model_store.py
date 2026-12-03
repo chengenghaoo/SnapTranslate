@@ -226,24 +226,22 @@ class BergamotModelStore:
                 digest = hashlib.sha256()
                 if artifact.url.endswith(".gz"):
                     with gzip.open(compressed_path, "rb") as source_file:
-                        output = output_path.open("wb")
-                        with output:
-                        while True:
-                            chunk = source_file.read(1024 * 128)
-                            if not chunk:
-                                break
-                            output.write(chunk)
-                            digest.update(chunk)
+                        with output_path.open("wb") as output:
+                            while True:
+                                chunk = source_file.read(1024 * 128)
+                                if not chunk:
+                                    break
+                                output.write(chunk)
+                                digest.update(chunk)
                 else:
                     with compressed_path.open("rb") as source_file:
-                        output = output_path.open("wb")
-                        with output:
-                        while True:
-                            chunk = source_file.read(1024 * 128)
-                            if not chunk:
-                                break
-                            output.write(chunk)
-                            digest.update(chunk)
+                        with output_path.open("wb") as output:
+                            while True:
+                                chunk = source_file.read(1024 * 128)
+                                if not chunk:
+                                    break
+                                output.write(chunk)
+                                digest.update(chunk)
 
                 if artifact.uncompressed_sha256:
                     if digest.hexdigest().lower() != artifact.uncompressed_sha256.lower():
