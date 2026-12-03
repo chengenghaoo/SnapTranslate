@@ -1,4 +1,4 @@
-"""PaddleOCR 3.x adapter using ONNX Runtime for Python 3.14 on Windows."""
+"""PaddleOCR 3.x adapter using the PaddlePaddle CPU inference backend."""
 
 from __future__ import annotations
 
@@ -78,7 +78,7 @@ def parse_paddle_result(result: Any) -> list[OCRTextRegion]:
 
 
 class PaddleOCREngine:
-    """Lazy-loaded PaddleOCR 3.x engine backed by ONNX Runtime on CPU.
+    """Lazy-loaded PaddleOCR 3.x engine backed by PaddlePaddle on CPU.
 
     The first prediction downloads the configured pretrained models unless they
     are already present in PaddleX's model cache. Subsequent inference can run
@@ -99,12 +99,21 @@ class PaddleOCREngine:
                 'PaddleOCR is not installed. Install OCR with: py -m pip install -e ".[ocr]".'
             ) from exc
 
+        try:
+            import paddle  # noqa: F401
+        except ImportError as exc:
+            raise RuntimeError(
+                "PaddlePaddle CPU is not installed. Install OCR dependencies with: "
+                "py -m pip install -e ".[ocr]"."
+            ) from exc
+
         self._pipeline = PaddleOCR(
             use_doc_orientation_classify=False,
             use_doc_unwarping=False,
             use_textline_orientation=False,
             device="cpu",
-            engine="onnxruntime",
+            engine="paddle",
+            cpu_threads=6,
         )
         return self._pipeline
 
