@@ -70,6 +70,44 @@ py scripts/ocr_validation.py
 
 The script generates its own clean text images using installed Windows fonts, runs PaddleOCR, calculates character error rate (CER), and writes a JSON report to `artifacts/ocr_validation/report.json`. It ignores whitespace for Chinese/Japanese and normalizes English whitespace and letter case. The 5% CER threshold is a project target for these clean synthetic samples, not a general OCR accuracy guarantee. The first call loads/warm-ups the models; model files must already be cached for a fully offline run.
 
+
+## Real-world screenshot OCR validation
+
+The synthetic multilingual test checks clean text rendering only. For a more realistic evaluation, place 1–5 screenshots you actually want to translate in `artifacts/ocr_realworld/samples/` (for example, a webpage, a software dialog, or a game subtitle/UI). Then run:
+
+```powershell
+py scripts/ocr_realworld_validation.py
+```
+
+On the first run, the script creates a `manifest.json` template and exits. Edit that file so each case points to an image filename and contains the exact visible text in `expected`:
+
+```json
+{
+  "cases": [
+    {
+      "image": "webpage.png",
+      "language": "zh",
+      "expected": "请把截图里需要识别的文字准确抄写在这里",
+      "remove_whitespace": true
+    },
+    {
+      "image": "game.png",
+      "language": "ja",
+      "expected": "画面に表示されている文字をここに入力します"
+    },
+    {
+      "image": "dialog.png",
+      "language": "en",
+      "expected": "Paste the exact visible English text here."
+    }
+  ]
+}
+```
+
+Run the command again to evaluate the screenshots. The report is written to `artifacts/ocr_realworld/report.json`. The script reports CER, detected region count, mean confidence, and inference time for each image. It processes files locally and does not upload them. Keep screenshots representative; include small text, mixed languages, multiple paragraphs, or background interference if those reflect your normal use. CER does not measure reading order or layout quality, so inspect the recognized output as well.
+
+For an offline-cache check, first run OCR once while connected so the model files are cached. Then disconnect the network completely and run the same command again. A successful run without network access confirms that the current model cache is sufficient on that machine. Do not delete the PaddleX model cache during this check.
+
 ## OCR service smoke test
 
 After installing the OCR extra, run this command with a local image:
