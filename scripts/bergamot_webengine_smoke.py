@@ -1,4 +1,4 @@
-"""Check that the bundled PySide6 Qt WebEngine can host local WASM and workers.
+""""Check that the bundled PySide6 Qt WebEngine can host local WASM and workers.
 
 Run on Windows with:
     py scripts/bergamot_webengine_smoke.py
@@ -78,14 +78,23 @@ def main() -> int:
         app.exit(code)
 
     def poll_result() -> None:
+        # JSON serialization gives Qt a predictable string result. In particular,
+        # JavaScript null/undefined must not be confused with an empty QVariant.
         page.runJavaScript(
-            "window.__bergamotSmokeResult || null",
-            lambda result: handle_result(result),
+            "JSON.stringify(window.__bergamotSmokeResult ?? null)",
+            handle_result,
         )
 
-    def handle_result(result: object | None) -> None:
-        if result is None:
+    def handle_result(raw_result: object | None) -> None:
+        # Qt may map JavaScript null/undefined to either None or an empty string.
+        # Both mean the async page script has not published its result yet.
+        if raw_result is None or raw_result == "" or raw_result == "null":
             QTimer.singleShot(100, poll_result)
+            return
+        try:
+            result = json.loads(raw_result) if isinstance(raw_result, str) else raw_result
+        except json.JSONDecodeError as exc:
+            finish(1, {"error": "Invalid JSON returned by WebEngine", "detail": str(exc)})
             return
         if isinstance(result, dict) and result.get("error"):
             finish(1, result)
