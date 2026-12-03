@@ -25,6 +25,7 @@ class FakeLanguage:
 
 def install_fake_argos(monkeypatch, languages: list[FakeLanguage]) -> None:
     package = types.ModuleType("argostranslate")
+    package.__path__ = []
     translate = types.ModuleType("argostranslate.translate")
     translate.get_installed_languages = lambda: languages
     package.translate = translate
