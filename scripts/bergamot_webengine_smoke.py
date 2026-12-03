@@ -1,4 +1,4 @@
-""""Check that the bundled PySide6 Qt WebEngine can host local WASM and workers.
+"""Check that the bundled PySide6 Qt WebEngine can host local WASM and workers.
 
 Run on Windows with:
     py scripts/bergamot_webengine_smoke.py
