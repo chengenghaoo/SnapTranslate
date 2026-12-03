@@ -7,9 +7,10 @@ The Python 3.13 environment and PySide6 desktop shell have been verified locally
 ## Phase 2 — OCR engine
 
 - OCR implementation: PaddleOCR 3.5.
-- Runtime backend: ONNX Runtime, explicitly selected with `engine="onnxruntime"`.
+- Runtime backend: PaddlePaddle 3.2.0 using the `paddle` inference engine.
 - Device: CPU, to support Windows x64 systems without NVIDIA CUDA.
-- Python target: 3.13, selected for compatibility with the current OCR dependency stack.
+- CPU threads: 6 by default; tune after measuring latency and memory on target computers.
+- Python target: 3.13.
 - Install OCR dependencies with `py -m pip install -e ".[ocr]"`.
 - The first inference downloads pretrained model files. Once cached locally, inference can run offline.
 - Validate Chinese, English, and Japanese screenshots separately before declaring multilingual support complete.
