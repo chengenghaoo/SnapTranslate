@@ -12,7 +12,7 @@ Offline OCR and translation desktop application for Windows, built entirely with
 
 ## Current status
 
-**Phase 2 — OCR engine integration in progress.** PaddleOCR 3.5 is integrated behind a lazy-loaded service using the ONNX Runtime CPU backend. The first model run requires a network connection to download model files; subsequent runs can work offline after the models are cached. OCR has not yet been validated against the project's Chinese, English, and Japanese test-image set.
+**Phase 2 — OCR engine integration in progress.** PaddleOCR 3.5 is integrated behind a lazy-loaded service using the PaddlePaddle CPU backend. The first model run requires a network connection to download model files; subsequent runs can work offline after the models are cached. OCR has not yet been validated against the project's Chinese, English, and Japanese test-image set.
 
 ## Requirements
 
@@ -26,7 +26,7 @@ PowerShell:
 
 ```powershell
 py -3.13 -m venv .venv
-.\\.venv\\Scripts\\Activate.ps1
+.\.venv\Scripts\Activate.ps1
 py -m pip install --upgrade pip
 py -m pip install -r requirements.txt
 py -m pip install -e ".[dev]"
@@ -38,14 +38,14 @@ Install the OCR engine as an additional extra:
 py -m pip install -e ".[ocr]"
 ```
 
-The OCR extra uses PaddleOCR 3.5 with its ONNX Runtime backend. Python 3.13 is the project's current development target for compatibility with the OCR dependency stack. See the official [PaddleOCR inference engine guide](https://www.paddleocr.ai/main/en/version3.x/inference_deployment/local_inference/inference_engine.html).
+The OCR extra uses PaddleOCR 3.5 with PaddlePaddle 3.2.0 on CPU. Python 3.13 is the project's current development target. See the official [PaddleOCR installation guide](https://www.paddleocr.ai/v3.5.0/en/version3.x/paddlepaddle_installation.html).
 
 If PowerShell blocks virtual-environment activation, use the environment's Python directly:
 
 ```powershell
-.\\.venv\\Scripts\\python.exe -m pip install -r requirements.txt
-.\\.venv\\Scripts\\python.exe -m pip install -e ".[dev]"
-.\\.venv\\Scripts\\python.exe -m pip install -e ".[ocr]"
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+.\.venv\Scripts\python.exe -m pip install -e ".[ocr]"
 ```
 
 ## Run
@@ -65,7 +65,7 @@ py -m pytest -v
 After installing the OCR extra, run this command with a local image:
 
 ```powershell
-py scripts/ocr_smoke_test.py "C:\\path\\to\\sample.png"
+py scripts/ocr_smoke_test.py "C:\path\to\sample.png"
 ```
 
 The first run downloads the pretrained model. Later runs can work offline while the model remains cached. The service returns text, polygon coordinates, and confidence scores. Model weights are cached locally by PaddleX and are not committed to this repository.
