@@ -86,8 +86,9 @@ def load_manifest(path: Path) -> list[dict[str, Any]]:
     return validated
 
 
-def create_manifest_template(image_dir: Path) -> None:
+def create_manifest_template(image_dir: Path, manifest_path: Path) -> None:
     image_dir.mkdir(parents=True, exist_ok=True)
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
     template = {
         "cases": [
             {
@@ -98,12 +99,12 @@ def create_manifest_template(image_dir: Path) -> None:
             }
         ]
     }
-    DEFAULT_MANIFEST.write_text(json.dumps(template, ensure_ascii=False, indent=2), encoding="utf-8")
+    manifest_path.write_text(json.dumps(template, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def run_validation(image_dir: Path, manifest_path: Path, report_path: Path, target_cer: float) -> int:
     if not manifest_path.is_file():
-        create_manifest_template(image_dir)
+        create_manifest_template(image_dir, manifest_path)
         print(f"Created manifest template: {manifest_path}")
         print("Copy 1–5 real screenshots into this folder, then edit manifest.json:")
         print(f"  {image_dir}")
