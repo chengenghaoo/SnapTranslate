@@ -114,6 +114,8 @@ class PaddleOCREngine:
             device="cpu",
             engine="paddle",
             cpu_threads=6,
+            text_detection_model_name="PP-OCRv5_mobile_det",
+            text_recognition_model_name="PP-OCRv5_mobile_rec",
         )
         return self._pipeline
 
