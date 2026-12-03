@@ -16,3 +16,22 @@ version, checksum, and acceptance tests together.
 The glue exposes `loadBergamot(Module)`. SnapTranslate supplies the matching
 WASM bytes through `Module.wasmBinary`; it must not allow the glue to fetch
 runtime files from the public internet at translation time.
+
+## Matching WebAssembly binary
+
+The exact runtime artifact is recorded in [engine.lock.json](engine.lock.json).
+It pins the Mozilla `translations-wasm-v2` record, compressed and
+decompressed SHA-256 hashes, file sizes, and the compatible model major.
+
+Fetch and verify the binary before packaging or running the real-engine smoke
+test:
+
+```powershell
+py -m pip install -e ".[bergamot-build]"
+py scripts/fetch_bergamot_runtime.py
+```
+
+The script verifies the downloaded zstd attachment before decompression, then
+verifies the decompressed WASM size and SHA-256 before atomically placing
+`bergamot-translator.wasm` beside this file. It does not run during translation
+and the application must not download the runtime at startup.
