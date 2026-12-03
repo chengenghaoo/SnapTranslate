@@ -15,6 +15,31 @@ Offline OCR and translation desktop application for Windows, built entirely with
 
 **Phase 4 — screenshot OCR and offline translation workflow in progress.** The desktop app now has a redesigned two-column screenshot translation workspace, a text translation page, and configurable global screenshot shortcut (default `Ctrl+Shift+S`). OCR uses the lighter PP-OCRv5 mobile detection/recognition models on CPU. Argos Translate is integrated as an optional local translation backend; install the language packages once, then translation runs offline. Real-machine performance and translation quality still require user acceptance testing.
 
+
+## Translation engine migration: Firefox Translations (Bergamot)
+
+The standard translation model provider is migrating from Argos to Mozilla
+Firefox Translations (Bergamot). The first implementation stage now includes a
+live Mozilla model-registry parser and an on-demand local model store. It
+selects stable release models, keeps each direction separate, downloads model
+artifacts only after an explicit action, decompresses them, verifies the model
+SHA-256, and records a local license/source manifest.
+
+The official registry currently provides these direct directions for our
+priority languages: Chinese → English, English → Chinese, Japanese → English,
+and English → Japanese. The official registry does not currently list direct
+Chinese ↔ Japanese models. SnapTranslate will not silently translate those
+directions through English.
+
+The model catalog/store is in
+src/snaptranslate/core/translation/bergamot_model_store.py. Runtime inference
+and the Settings-page connection are the next implementation stages. Until
+those stages pass Windows acceptance tests, the current desktop UI still uses
+the legacy Argos adapter.
+
+See docs/bergamot-integration.md for the architecture, model sizes, licensing,
+and implementation status.
+
 ## Requirements
 
 - Windows 10 or Windows 11
