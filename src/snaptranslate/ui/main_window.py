@@ -173,6 +173,9 @@ class MainWindow(QMainWindow):
     def start_screenshot(self) -> None:
         if self._overlay is not None:
             return
+        if self._ocr_thread is not None and self._ocr_thread.isRunning():
+            self.statusBar().showMessage("请等待当前截图识别完成", 3000)
+            return
         self.hide()
         self._overlay = ScreenshotOverlay()
         self._overlay.region_selected.connect(self._on_region_selected)
@@ -216,6 +219,7 @@ class MainWindow(QMainWindow):
         worker.failed.connect(thread.quit)
         thread.finished.connect(worker.deleteLater)
         thread.finished.connect(self._on_ocr_thread_finished)
+        thread.finished.connect(thread.deleteLater)
         self._ocr_thread = thread
         self._ocr_worker = worker
         thread.start()
@@ -250,5 +254,5 @@ class MainWindow(QMainWindow):
             self._hotkey.close()
         if self._ocr_thread is not None and self._ocr_thread.isRunning():
             self._ocr_thread.quit()
-            self._ocr_thread.wait(3000)
+            self._ocr_thread.wait()
         super().closeEvent(event)
