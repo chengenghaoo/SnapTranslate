@@ -459,7 +459,7 @@ class MainWindow(QMainWindow):
             )
             worker.failed.connect(self._on_screenshot_failed)
         else:
-            worker.finished.connect(self._on_text_translation_finished)
+            worker.finished.connect(worker.output.setPlainText)
             worker.failed.connect(self._on_text_translation_failed)
         worker.failed.connect(self._on_worker_error)
         thread.finished.connect(worker.deleteLater)
@@ -502,8 +502,9 @@ class MainWindow(QMainWindow):
             self._temporary_image = None
         self._worker_thread = None
         self._worker = None
-        self._active_text_output = None
-        self._active_text_status = None
+        if self._active_text_output is not None and self._active_text_status is not None:
+            if self._active_text_output.toPlainText():
+                self._active_text_status.setText("翻译完成")
 
     def _refresh_translation_status(self) -> None:
         status = self.translation_engine.status()
