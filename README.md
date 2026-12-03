@@ -62,7 +62,13 @@ py -m pytest -v
 
 ## OCR service smoke test
 
-After installing the OCR extra and allowing the first model download, call `PaddleOCREngine().recognize("path/to/image.png")` from Python. The service returns text, polygon coordinates, and confidence scores. Model weights are cached locally by PaddleX and are not committed to this repository.
+After installing the OCR extra, run this command with a local image:
+
+```powershell
+py scripts/ocr_smoke_test.py "C:\\path\\to\\sample.png"
+```
+
+The first run downloads the pretrained model. Later runs can work offline while the model remains cached. The service returns text, polygon coordinates, and confidence scores. Model weights are cached locally by PaddleX and are not committed to this repository.
 
 ## Project layout
 
