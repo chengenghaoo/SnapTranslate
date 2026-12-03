@@ -98,5 +98,6 @@ default engine.
 - Native Python extension adapter: experimental only; not selected for release.
 - Native C++ build workflow: removed from this feature branch to avoid repeated
   long-running dependency builds.
+- Official WASM runtime artifact: pinned in `vendor/bergamot/engine.lock.json`; verified build-time fetcher added. The binary is generated locally/at packaging time and is not committed to Git.
 - WebAssembly runtime host: not yet implemented.
-- Real-model end-to-end translation: pending.
+- Real-model end-to-end translation: pending. The Qt WebEngine/WASM/Worker smoke test passes on the target Windows machine; it currently tests an empty WASM module, not Bergamot inference.
