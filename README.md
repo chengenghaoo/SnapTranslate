@@ -12,7 +12,7 @@ Offline OCR and translation desktop application for Windows, built entirely with
 
 ## Current status
 
-**Phase 1 — project foundation.** The repository currently contains the application skeleton and a minimal PySide6 desktop shell. OCR and translation engines are not integrated yet; their model choices will be made after local quality, speed, memory, and offline tests.
+**Phase 2 — OCR engine integration in progress.** PaddleOCR 3.5 is integrated behind a lazy-loaded service using the ONNX Runtime CPU backend. The first model run requires a network connection to download model files; subsequent runs can work offline after the models are cached. OCR has not yet been validated against the project's Chinese, English, and Japanese test-image set.
 
 ## Requirements
 
@@ -32,11 +32,20 @@ py -m pip install -r requirements.txt
 py -m pip install -e ".[dev]"
 ```
 
+Install the OCR engine as an additional extra:
+
+```powershell
+py -m pip install -e ".[ocr]"
+```
+
+The OCR extra uses PaddleOCR 3.5 with its ONNX Runtime backend. It intentionally does not install PaddlePaddle, whose current Windows wheels do not cover this project's Python 3.14 environment. See the official [PaddleOCR inference engine guide](https://www.paddleocr.ai/main/en/version3.x/inference_deployment/local_inference/inference_engine.html).
+
 If PowerShell blocks virtual-environment activation, use the environment's Python directly:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+.\.venv\Scripts\python.exe -m pip install -e ".[ocr]"
 ```
 
 ## Run
@@ -51,21 +60,26 @@ py main.py
 py -m pytest -v
 ```
 
+## OCR service smoke test
+
+After installing the OCR extra and allowing the first model download, call `PaddleOCREngine().recognize("path/to/image.png")` from Python. The service returns text, polygon coordinates, and confidence scores. Model weights are cached locally by PaddleX and are not committed to this repository.
+
 ## Project layout
 
 ```text
 src/snaptranslate/   Application package
+  core/ocr/          OCR service and result models
 tests/               Automated tests
 docs/                Architecture and development notes
 main.py              Development entry point
 pyproject.toml       Project metadata and tool configuration
-requirements.txt     Runtime dependencies
+requirements.txt     Base runtime dependencies
 ```
 
 ## Planned milestones
 
 1. Project foundation and development environment
-2. OCR engine evaluation and implementation
+2. OCR engine integration and Chinese/English/Japanese validation
 3. Offline translation model evaluation and implementation
 4. Screen capture engine
 5. Desktop workflow integration
