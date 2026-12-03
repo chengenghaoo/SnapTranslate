@@ -64,6 +64,13 @@ class ArgosTranslationEngine:
             return ""
         if source == "auto":
             source = detect_source_language(content)
+        if target == "auto_zh_en":
+            if source == "zh":
+                target = "en"
+            elif source == "en":
+                target = "zh"
+            else:
+                raise RuntimeError("自动中英互译仅支持中文和英文，请选择明确的目标语言。")
         if source == target:
             return content
 
