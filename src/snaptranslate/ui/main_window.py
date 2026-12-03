@@ -165,9 +165,8 @@ class MainWindow(QMainWindow):
         combo.setCurrentIndex(max(0, combo.findData(default)))
         return combo
 
-    def _target_language_selector(self, default: str = "auto_zh_en") -> QComboBox:
+    def _target_language_selector(self, default: str = "en") -> QComboBox:
         combo = QComboBox()
-        combo.addItem("自动中英互译", "auto_zh_en")
         for label, code in LANGUAGES.items():
             if code != "auto":
                 combo.addItem(label, code)
@@ -243,7 +242,7 @@ class MainWindow(QMainWindow):
         layout = QVBoxLayout(page)
         layout.setContentsMargins(30, 26, 30, 22)
         layout.setSpacing(16)
-        layout.addLayout(self._page_header("文本翻译", "粘贴文字，直接调用已安装的本地翻译模型。"))
+        layout.addLayout(self._page_header("文本翻译", "自动识别原文语言，默认翻译为 English。"))
         language_row = QHBoxLayout()
         language_row.addWidget(QLabel("源语言"))
         self.text_source = self._language_selector("auto")
@@ -271,7 +270,7 @@ class MainWindow(QMainWindow):
         self.text_translate_button.setObjectName("primaryButton")
         self.text_translate_button.clicked.connect(self._translate_text)
         actions.addWidget(self.text_translate_button)
-        self.text_translation_status = QLabel("翻译模型安装后即可离线使用")
+        self.text_translation_status = QLabel("自动识别原文语言 · 翻译为 English")
         self.text_translation_status.setObjectName("muted")
         actions.addWidget(self.text_translation_status, 1)
         copy = QPushButton("复制译文")
@@ -323,8 +322,8 @@ class MainWindow(QMainWindow):
             item.setObjectName("muted")
             model_layout.addWidget(item)
         model_hint = QLabel(
-            "中英互译作为默认能力；其他语言按需下载。下载完成后模型保存在本机，"
-            "断网也可以使用。首次刷新模型目录需要网络连接。"
+            "默认自动识别原文语言并翻译为 English；其他语言模型可按需下载。"
+            "下载完成后模型保存在本机，断网也可以使用。刷新模型目录和下载模型需要网络连接。"
         )
         model_hint.setWordWrap(True)
         model_hint.setObjectName("muted")
@@ -355,7 +354,7 @@ class MainWindow(QMainWindow):
         model_actions.addWidget(self.model_refresh_button)
         model_actions.addWidget(self.model_install_button)
         model_layout.addLayout(model_actions)
-        self.model_catalog_status = QLabel("点击“刷新模型目录”查看可下载语言模型。")
+        self.model_catalog_status = QLabel("点击“刷新模型目录”查看可下载语言模型。下载失败时会显示具体错误原因。")
         self.model_catalog_status.setWordWrap(True)
         self.model_catalog_status.setObjectName("muted")
         model_layout.addWidget(self.model_catalog_status)
