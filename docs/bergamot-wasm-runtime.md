@@ -5,8 +5,8 @@
 Use Mozilla's prebuilt Bergamot WebAssembly runtime rather than compiling a
 Python/C++ extension in SnapTranslate CI.
 
-The runtime will be embedded locally in the PySide6 application. Translation
-models remain separate, independently downloadable language-direction packages.
+The runtime is embedded locally in the PySide6 application. Translation models
+remain separate, independently downloadable language-direction packages.
 The runtime and models must be pinned to compatible Mozilla releases.
 
 This preserves the product design:
@@ -37,13 +37,11 @@ Official references:
 ## Compatibility requirements
 
 The pinned Firefox runtime record uses Remote Settings v2 and a zstd-compressed
-WASM attachment. The language-model catalog is a separate distribution path:
-Mozilla's published Firefox Translations model documentation identifies a
-Google Cloud Storage model registry and compressed model artifacts. Do not
-assume that the runtime's Remote Settings/zstd transport also applies to the
-language models. The existing model-store parser must be checked against the
-live official catalog and each artifact's metadata before being treated as
-production-ready.
+WASM attachment. Language models are distributed separately through Mozilla's
+public Google Cloud Storage model registry. The live registry uses gzip model
+artifacts and keys such as `lexicalShortlist`, `srcVocab`, and `trgVocab`.
+Keep runtime and model distribution logic separate, and normalize registry
+keys to the names expected by the Bergamot Worker.
 
 Before implementation is accepted:
 
@@ -64,8 +62,8 @@ pinned runtime assets and already-installed model files to that page; the page
 must not contact external hosts.
 
 The official Firefox glue is vendored unchanged at
-\`vendor/bergamot/bergamot-translator.js\`, pinned to Firefox commit
-\`48d55cf7ec80093903e2ef7f58b61a84a22ef716\` (runtime \`v0.6.0+eea6e5a8\`).
+`vendor/bergamot/bergamot-translator.js`, pinned to Firefox commit
+`48d55cf7ec80093903e2ef7f58b61a84a22ef716` (runtime `v0.6.0+eea6e5a8`).
 Its MPL-2.0 notice and license are retained beside the file. The glue and WASM
 binary must always be updated as a compatible pair.
 
@@ -97,15 +95,17 @@ default engine.
 
 ## Current status
 
-- Model catalog and gzip model-store parser: implemented against the published
-  Google Cloud registry shape; live catalog compatibility and artifact checksums
-  still need verification.
+- Live Mozilla GCS registry schema is confirmed. The parser normalizes registry
+  artifact names to the keys expected by the Bergamot Worker.
+- The model store decompresses gzip artifacts, checks published uncompressed
+  size and SHA-256 values when supplied, and installs a manifest atomically.
 - Native Python extension adapter: experimental only; not selected for release.
 - Native C++ build workflow: removed from this feature branch to avoid repeated
   long-running dependency builds.
-- Official WASM runtime artifact: pinned in `vendor/bergamot/engine.lock.json`; verified build-time fetcher added. The binary is generated locally/at packaging time and is not committed to Git.
-- Dedicated Bergamot Web Worker: initial implementation added at
-  `vendor/bergamot/translation-worker.js`; it loads the pinned glue, accepts
-  model buffers, and exposes direct-pair translation messages. It is not yet
-  connected to a Python/Qt WebEngine host and has not run a real model.
-- Real-model end-to-end translation: pending. The Qt WebEngine/WASM/Worker smoke test passes on the target Windows machine; it currently tests an empty WASM module, not Bergamot inference.
+- Official WASM runtime artifact: pinned in `vendor/bergamot/engine.lock.json`;
+  verified build-time fetcher added. The binary is generated locally/at
+  packaging time and is not committed to Git.
+- Dedicated Bergamot Web Worker: initialization smoke test passes, but no real
+  model has been loaded yet.
+- Python/Qt WebEngine host, real-model loading, and end-to-end translation:
+  pending.
