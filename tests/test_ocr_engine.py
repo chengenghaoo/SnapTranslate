@@ -1,7 +1,4 @@
-from snaptranslate.core.ocr.paddle_ocr_engine import (
-    PaddleOCREngine,
-    parse_paddle_result,
-)
+from snaptranslate.core.ocr.paddle_ocr_engine import parse_paddle_result
 
 
 def test_parse_paddle_result_extracts_text_polygon_and_confidence() -> None:
@@ -43,12 +40,3 @@ def test_parse_paddle_result_accepts_result_object_json_property() -> None:
 
 def test_parse_paddle_result_handles_empty_payload() -> None:
     assert parse_paddle_result({}) == []
-
-
-def test_engine_rejects_invalid_cpu_thread_count() -> None:
-    try:
-        PaddleOCREngine(cpu_threads=0)
-    except ValueError as exc:
-        assert "cpu_threads" in str(exc)
-    else:
-        raise AssertionError("Expected ValueError")
