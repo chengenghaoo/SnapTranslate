@@ -3,7 +3,10 @@ from __future__ import annotations
 import sys
 import types
 
-from snaptranslate.core.translation.argos_engine import ArgosTranslationEngine
+from snaptranslate.core.translation.argos_engine import (
+    ArgosTranslationEngine,
+    detect_source_language,
+)
 
 
 class FakeTranslation:
@@ -67,3 +70,10 @@ def test_translation_engine_reports_missing_language_packages(monkeypatch) -> No
         assert "缺少本地翻译语言包" in str(exc)
     else:
         raise AssertionError("Expected missing language package error")
+
+
+
+def test_detect_source_language_for_supported_scripts() -> None:
+    assert detect_source_language("これは日本語です") == "ja"
+    assert detect_source_language("这是中文") == "zh"
+    assert detect_source_language("Hello world") == "en"
