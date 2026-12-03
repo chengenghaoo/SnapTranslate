@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import re
 from typing import Any
 
 
 LANGUAGES = {
+    "自动识别": "auto",
     "中文": "zh",
     "English": "en",
     "日本語": "ja",
@@ -17,6 +19,17 @@ LANGUAGES = {
 class TranslationStatus:
     available: bool
     installed_languages: tuple[str, ...]
+
+
+def detect_source_language(text: str) -> str:
+    """Detect the primary language among Chinese, English, and Japanese."""
+    if re.search(r"[\u3040-\u30ff]", text):
+        return "ja"
+    if re.search(r"[\u4e00-\u9fff]", text):
+        return "zh"
+    if re.search(r"[A-Za-z]", text):
+        return "en"
+    raise RuntimeError("无法自动判断原文语言，请在语言列表中手动选择。")
 
 
 class ArgosTranslationEngine:
@@ -49,6 +62,8 @@ class ArgosTranslationEngine:
         content = text.strip()
         if not content:
             return ""
+        if source == "auto":
+            source = detect_source_language(content)
         if source == target:
             return content
 
