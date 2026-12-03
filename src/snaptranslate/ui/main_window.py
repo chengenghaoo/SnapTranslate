@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QHBoxLayout,
     QLabel,
     QMainWindow,
     QPushButton,
     QStackedWidget,
     QVBoxLayout,
-    QHBoxLayout,
     QWidget,
 )
 
@@ -23,6 +24,7 @@ class MainWindow(QMainWindow):
         self.setMinimumSize(720, 480)
 
         self.pages = QStackedWidget()
+        self._nav_buttons: list[QPushButton] = []
         page_definitions = [
             ("截图翻译", "截图识别与离线翻译将在后续开发阶段接入。"),
             ("文本翻译", "文本输入、语言选择和翻译结果将在后续开发阶段接入。"),
@@ -43,10 +45,13 @@ class MainWindow(QMainWindow):
 
         for index, (title, description) in enumerate(page_definitions):
             self.pages.addWidget(self._make_page(title, description))
+
             button = QPushButton(title)
-            button.setCursor(__import__("PySide6.QtCore", fromlist=["Qt"]).Qt.CursorShape.PointingHandCursor)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.setCheckable(True)
-            button.clicked.connect(lambda checked=False, page=index: self.pages.setCurrentIndex(page))
+            button.clicked.connect(
+                lambda checked=False, selected=index: self._select_navigation(selected)
+            )
             button.setStyleSheet(
                 "QPushButton { text-align: left; padding: 11px 12px; border: 0; "
                 "border-radius: 6px; }"
@@ -54,14 +59,9 @@ class MainWindow(QMainWindow):
                 "font-weight: 600; }"
             )
             sidebar_layout.addWidget(button)
-            if index == 0:
-                button.setChecked(True)
-            self._nav_buttons = getattr(self, "_nav_buttons", [])
             self._nav_buttons.append(button)
-            button.clicked.connect(
-                lambda checked=False, selected=index: self._select_navigation(selected)
-            )
 
+        self._nav_buttons[0].setChecked(True)
         sidebar_layout.addStretch()
 
         content = QWidget()
