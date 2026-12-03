@@ -41,7 +41,10 @@ def parse_paddle_result(result: Any) -> list[OCRTextRegion]:
 
     texts = _as_list(data.get("rec_texts"))
     scores = _as_list(data.get("rec_scores"))
-    polygons = _as_list(data.get("rec_polys") or data.get("dt_polys"))
+    raw_polygons = data.get("rec_polys")
+    if raw_polygons is None:
+        raw_polygons = data.get("dt_polys")
+    polygons = _as_list(raw_polygons)
 
     regions: list[OCRTextRegion] = []
     for index, text in enumerate(texts):
@@ -79,10 +82,7 @@ class PaddleOCREngine:
     without network access when the models are cached locally.
     """
 
-    def __init__(self, cpu_threads: int = 4) -> None:
-        if cpu_threads < 1:
-            raise ValueError("cpu_threads must be at least 1")
-        self.cpu_threads = cpu_threads
+    def __init__(self) -> None:
         self._pipeline: Any | None = None
 
     def _load(self) -> Any:
@@ -94,7 +94,7 @@ class PaddleOCREngine:
         except ImportError as exc:
             raise RuntimeError(
                 "PaddleOCR is not installed. Install the OCR extra with "
-                "'py -m pip install -e ".[dev,ocr]"'."
+                ''py -m pip install -e ".[ocr]"\'.'
             ) from exc
 
         self._pipeline = PaddleOCR(
