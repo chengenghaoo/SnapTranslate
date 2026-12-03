@@ -1,45 +1,92 @@
-"""Download and install offline Argos language packages for Chinese/English/Japanese."""
+"""Interactively install only the Argos translation directions the user selects."""
 
 from __future__ import annotations
 
+import argparse
 import sys
+from time import monotonic
 
-try:
-    import argostranslate.package
-except ImportError:
-    print('请先安装翻译依赖：py -m pip install -e ".[translation]"')
-    raise SystemExit(1)
+from snaptranslate.core.translation.argos_package_manager import (
+    ArgosPackageManager,
+    SUPPORTED_DIRECTIONS,
+)
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="按需安装 SnapTranslate 的离线翻译语言包。"
+    )
+    parser.add_argument("--from", dest="source", help="源语言代码，例如 zh")
+    parser.add_argument("--to", dest="target", help="目标语言代码，例如 en")
+    parser.add_argument("--list", action="store_true", help="刷新目录并列出安装状态")
+    return parser
+
+
+def _print_status(manager: ArgosPackageManager) -> None:
+    installed = manager.installed_directions()
+    available = manager.available_directions()
+    print("\\n支持的翻译方向：", flush=True)
+    for index, direction in enumerate(SUPPORTED_DIRECTIONS, start=1):
+        pair = (direction.source, direction.target)
+        status = "已安装" if pair in installed else "可安装" if pair in available else "目录中暂无"
+        print(f"  {index}. {direction.label} ({direction.source} → {direction.target}) [{status}]", flush=True)
+
+
+def _choose_direction(manager: ArgosPackageManager) -> tuple[str, str] | None:
+    installed = manager.installed_directions()
+    available = manager.available_directions()
+    choices = [d for d in SUPPORTED_DIRECTIONS if (d.source, d.target) in available and (d.source, d.target) not in installed]
+    if not choices:
+        print("没有可安装的新语言方向。", flush=True)
+        return None
+    print("\\n请选择需要安装的方向（只安装所选项）：", flush=True)
+    for index, direction in enumerate(choices, start=1):
+        print(f"  {index}. {direction.label}", flush=True)
+    print("  0. 退出", flush=True)
+    answer = input("输入编号：").strip()
+    if answer == "0":
+        return None
+    try:
+        selected = choices[int(answer) - 1]
+    except (ValueError, IndexError):
+        print("编号无效。", flush=True)
+        return None
+    return selected.source, selected.target
 
 
 def main() -> int:
-    print("正在获取 Argos Translate 语言包目录（仅安装阶段需要网络）…")
-    argostranslate.package.update_package_index()
-    available = argostranslate.package.get_available_packages()
-    required = {("zh", "en"), ("en", "zh"), ("ja", "en"), ("en", "ja")}
-    installed = 0
-
-    for source, target in sorted(required):
-        package = next(
-            (
-                item for item in available
-                if item.from_code == source and item.to_code == target
-            ),
-            None,
-        )
-        if package is None:
-            print(f"未找到语言包：{source} → {target}")
-            continue
-        print(f"下载并安装：{source} → {target}")
-        package_path = package.download()
-        argostranslate.package.install_from_path(package_path)
-        installed += 1
-
-    if installed == 0:
-        print("没有安装任何语言包，请检查网络或 Argos 语言包目录。")
+    parser = _parser()
+    args = parser.parse_args()
+    if bool(args.source) != bool(args.target):
+        parser.error("--from 和 --to 必须同时提供。")
+    manager = ArgosPackageManager()
+    print("正在刷新语言包目录（仅此步骤需要网络）……", flush=True)
+    started = monotonic()
+    try:
+        manager.refresh_catalog()
+    except Exception as exc:
+        print(f"获取语言包目录失败：{exc}", flush=True)
         return 1
-
-    print(f"完成：安装了 {installed} 个语言包。之后翻译可离线运行。")
-    print("中文/日文互译会通过英文中转，质量和速度取决于已安装模型。")
+    print(f"目录已更新，用时 {monotonic() - started:.1f} 秒。", flush=True)
+    if args.list:
+        _print_status(manager)
+        return 0
+    if args.source and args.target:
+        direction = (args.source, args.target)
+    else:
+        _print_status(manager)
+        direction = _choose_direction(manager)
+        if direction is None:
+            return 0
+    source, target = direction
+    started = monotonic()
+    try:
+        changed = manager.install_direction(source, target, on_status=lambda message: print(message, flush=True))
+    except Exception as exc:
+        print(f"安装失败：{exc}", flush=True)
+        return 1
+    if changed:
+        print(f"完成：{source} → {target}，总用时 {monotonic() - started:.1f} 秒。", flush=True)
     return 0
 
 
