@@ -36,8 +36,8 @@ Evaluate directions independently; do not assume a reverse direction or an Engli
 | English → Chinese | OPUS-MT direction-specific model | Candidate; verify exact license/revision |
 | Japanese → English | OPUS-MT direction-specific model | Candidate; verify exact license/revision |
 | English → Japanese | OPUS-MT direction-specific model | Candidate; verify exact license/revision |
-| Chinese → Japanese | Direct model preferred; pivot only as fallback | Availability and quality unverified |
-| Japanese → Chinese | Direct model preferred; pivot only as fallback | Availability and quality unverified |
+| Chinese → Japanese | `Helsinki-NLP/opus-mt-tc-big-zh-ja` direct model | Candidate found; evaluate CPU speed, size, and quality before release |
+| Japanese → Chinese | Separate direct model required | Candidate research ongoing; do not use English pivot |
 
 ## Benchmark protocol
 
@@ -61,3 +61,10 @@ Do not select a model from one anecdotal sentence. Keep the corpus and score she
 - Never overwrite a working model until the replacement has passed validation.
 - Model downloads are explicit user actions. Show progress, size, and cancellation; never download all directions automatically.
 - The inference backend must be behind a provider interface so Argos can be replaced without changing the UI.
+
+
+## Direct Chinese ↔ Japanese model candidates (2026-12 review)
+
+- Chinese → Japanese: `Helsinki-NLP/opus-mt-tc-big-zh-ja`, OPUS-MT transformer-big, 0.2B parameters, CC-BY-4.0. Its model card identifies the direct zho → jpn pair and reports Tatoeba BLEU 24.6 / chr-F 0.2779. This is a real direct model, but it must be benchmarked on the app's own everyday/software-text corpus and its CPU footprint measured before being offered as a recommended download.
+- Japanese → Chinese: the original Helsinki-NLP `opus-mt-ja-zh` repository is no longer available at its former location. A third-party ONNX re-host `ruozhi521/shiyin-mt-ja-zh-onnx` is about 216.9 MB and Apache-2.0, but it is explicitly tuned for ASMR/script content and documents domain-related failure modes. It is not accepted as SnapTranslate's general-purpose default without broader validation.
+- Therefore the two directions must remain separate model records and separate downloads. Never synthesize a missing reverse direction by swapping weights, and never route through English silently.
