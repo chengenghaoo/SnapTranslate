@@ -19,6 +19,10 @@ dev = [
     "pytest-qt>=4.4,<5",
     "ruff>=0.6,<1",
 ]
+ocr = [
+    "paddleocr==3.5.0",
+    "onnxruntime>=1.32,<2",
+]
 
 [tool.setuptools]
 package-dir = {"" = "src"}
