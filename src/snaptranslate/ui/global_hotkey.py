@@ -75,7 +75,7 @@ class GlobalHotkey(QObject, QAbstractNativeEventFilter):
     def nativeEventFilter(self, event_type, message):  # noqa: N802
         if event_type in (b"windows_generic_MSG", b"windows_dispatcher_MSG"):
             msg = ctypes.cast(int(message), ctypes.POINTER(_MSG)).contents
-            if msg.message == 0x0312 and msg.wParam == self.HOTKEY_ID:
+            if msg.message == 0x0312 and msg.wParam == self.hotkey_id:
                 self.activated.emit()
                 return True, 0
         return False, 0
@@ -83,7 +83,7 @@ class GlobalHotkey(QObject, QAbstractNativeEventFilter):
     def close(self) -> None:
         if self._registered:
             self._app.removeNativeEventFilter(self)
-            ctypes.windll.user32.UnregisterHotKey(None, self.HOTKEY_ID)
+            ctypes.windll.user32.UnregisterHotKey(None, self.hotkey_id)
             self._registered = False
 
 
