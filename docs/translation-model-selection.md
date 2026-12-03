@@ -15,7 +15,7 @@
 
 OPUS-MT is the first candidate family to evaluate for a direction-specific design. It avoids forcing every user to download one large multilingual model. However, model licenses vary by repository and direction. For example, the current Hugging Face cards list CC-BY-4.0 for `Helsinki-NLP/opus-mt-zh-en` and Apache-2.0 for `Helsinki-NLP/opus-mt-en-zh`. These are examples, not blanket licenses for all OPUS-MT models.
 
-For each candidate direction, record:
+For the initial repository checks, `Helsinki-NLP/opus-mt-zh-en` is marked CC-BY-4.0, `Helsinki-NLP/opus-mt-en-zh` is marked Apache-2.0, and `Helsinki-NLP/opus-mt-ja-en` is marked Apache-2.0. CC-BY-4.0 can allow commercial reuse with attribution and other license conditions; the app must ship the required notices. The exact English → Japanese and direct Chinese ↔ Japanese model IDs still need verification. These Hugging Face Transformers checkpoints are not automatically the same artifacts as Argos/CTranslate2 packages.\n\nFor each candidate direction, record:
 - exact model repository and immutable revision;
 - license identifier and required attribution;
 - total download size and installed size;
