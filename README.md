@@ -5,6 +5,7 @@ Offline OCR and translation desktop application for Windows, built entirely with
 ## Project goals
 
 - Offline-first: core OCR and translation features must work without network access.
+- Default translation experience: automatically translate Chinese ↔ English; additional language directions are opt-in downloads.
 - CPU-first: NVIDIA CUDA is not required.
 - Chinese, English, and Japanese are the initial priority languages.
 - Desktop UI built with PySide6.
@@ -38,7 +39,11 @@ Install the OCR engine and the offline translation engine as optional extras:
 py -m pip install -e ".[ocr,translation]"
 ```
 
-Install only the translation direction you need. The installer skips packages already installed:
+The translation workspace defaults to **automatic Chinese ↔ English translation**: Chinese input is translated to English, and English input is translated to Chinese. Other target languages can be selected explicitly after their model direction is installed.
+
+The Settings page includes an in-app model manager. Refresh the catalog while online, select a direction, and download it; the download runs in a background thread so the interface remains responsive. Models remain installed locally and can be used offline.
+
+For developer testing, you can still install only the translation direction you need from PowerShell. The installer skips packages already installed:
 
 ```powershell
 # Interactive selection
@@ -52,6 +57,8 @@ py scripts/install_translation_models.py --list
 ```
 
 Each direction is an independent optional package; installing Chinese → English does not install English → Chinese. The installer does not download all directions automatically. Direct Chinese ↔ Japanese availability depends on the Argos catalog; an English-pivot route must not be assumed to have equivalent quality.
+
+**Packaging note:** the in-app model manager is implemented, but the default Chinese ↔ English model weights are not yet bundled in a Windows release installer. Until the release packaging step is completed, a fresh development environment must install both directions once. Do not treat the current source checkout as a ready-to-ship offline installer.
 
 Argos is the current implementation baseline, not the final model decision. See [docs/translation-model-selection.md](docs/translation-model-selection.md) for licensing, size, quality, and CPU evaluation criteria. After installing a direction, run `py scripts/translation_benchmark.py` to generate a local translation review report.
 
