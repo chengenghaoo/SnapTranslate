@@ -1,4 +1,4 @@
-"""Main application window and screenshot-to-OCR workflow."""
+"""Main SnapTranslate window: screenshot OCR, offline translation, and settings."""
 
 from __future__ import annotations
 
@@ -6,138 +6,311 @@ from pathlib import Path
 
 from PySide6.QtCore import QThread, QSettings, Qt
 from PySide6.QtWidgets import (
-    QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox, QPushButton,
-    QStackedWidget, QTextEdit, QVBoxLayout, QWidget,
+    QApplication,
+    QComboBox,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QMainWindow,
+    QMessageBox,
+    QPushButton,
+    QStackedWidget,
+    QPlainTextEdit,
+    QVBoxLayout,
+    QWidget,
 )
 
 from snaptranslate.core.capture.screen_capture import capture_region
 from snaptranslate.core.ocr.paddle_ocr_engine import PaddleOCREngine
+from snaptranslate.core.translation.argos_engine import ArgosTranslationEngine, LANGUAGES
 from snaptranslate.ui.global_hotkey import GlobalHotkey
-from snaptranslate.ui.ocr_worker import OCRWorker
 from snaptranslate.ui.screenshot_overlay import ScreenshotOverlay
+from snaptranslate.ui.translation_worker import ScreenshotTranslationWorker, TextTranslationWorker
 
 
 class MainWindow(QMainWindow):
-    """SnapTranslate desktop shell with screenshot OCR and configurable hotkey."""
+    """SnapTranslate desktop shell and offline translation workflow."""
 
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle("SnapTranslate")
-        self.resize(960, 640)
-        self.setMinimumSize(720, 480)
+        self.resize(1180, 760)
+        self.setMinimumSize(900, 620)
 
         self.settings = QSettings("SnapTranslate", "SnapTranslate")
         self.ocr_engine = PaddleOCREngine()
+        self.translation_engine = ArgosTranslationEngine()
         self._overlay: ScreenshotOverlay | None = None
         self._hotkey: GlobalHotkey | None = None
-        self._ocr_thread: QThread | None = None
-        self._ocr_worker: OCRWorker | None = None
+        self._worker_thread: QThread | None = None
+        self._worker: ScreenshotTranslationWorker | TextTranslationWorker | None = None
         self._temporary_image: Path | None = None
 
         self.pages = QStackedWidget()
         self._nav_buttons: list[QPushButton] = []
         self.pages.addWidget(self._build_capture_page())
-        self.pages.addWidget(self._make_placeholder("文本翻译", "文本翻译将在后续阶段接入。"))
-        self.pages.addWidget(self._make_placeholder("历史记录", "本地翻译历史将在后续阶段接入。"))
+        self.pages.addWidget(self._build_text_page())
+        self.pages.addWidget(self._build_history_page())
         self.pages.addWidget(self._build_settings_page())
 
-        sidebar = QWidget()
+        sidebar = QFrame()
         sidebar.setObjectName("sidebar")
-        sidebar.setFixedWidth(190)
-        sidebar_layout = QVBoxLayout(sidebar)
-        sidebar_layout.setContentsMargins(16, 24, 16, 16)
-        sidebar_layout.setSpacing(8)
+        sidebar.setFixedWidth(204)
+        side = QVBoxLayout(sidebar)
+        side.setContentsMargins(18, 24, 18, 18)
+        side.setSpacing(8)
+
         brand = QLabel("SnapTranslate")
-        brand.setStyleSheet("font-size: 19px; font-weight: 700; padding: 8px 4px 20px;")
-        sidebar_layout.addWidget(brand)
+        brand.setObjectName("brand")
+        side.addWidget(brand)
+        tagline = QLabel("OFFLINE TRANSLATOR")
+        tagline.setObjectName("tagline")
+        side.addWidget(tagline)
+        side.addSpacing(28)
 
         for index, title in enumerate(("截图翻译", "文本翻译", "历史记录", "设置")):
             button = QPushButton(title)
+            button.setObjectName("navButton")
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.setCheckable(True)
-            button.clicked.connect(lambda checked=False, selected=index: self._select_navigation(selected))
-            button.setStyleSheet(
-                "QPushButton { text-align: left; padding: 11px 12px; border: 0; border-radius: 6px; }"
-                "QPushButton:checked { background: #e8eefc; color: #2457b2; font-weight: 600; }"
+            button.clicked.connect(
+                lambda checked=False, selected=index: self._select_navigation(selected)
             )
-            sidebar_layout.addWidget(button)
+            side.addWidget(button)
             self._nav_buttons.append(button)
         self._nav_buttons[0].setChecked(True)
-        sidebar_layout.addStretch()
+        side.addStretch()
 
-        content = QWidget()
-        content_layout = QVBoxLayout(content)
-        content_layout.setContentsMargins(0, 0, 0, 0)
-        content_layout.addWidget(self.pages)
+        local_badge = QLabel("●  本地处理 · 不上传")
+        local_badge.setObjectName("localBadge")
+        side.addWidget(local_badge)
+
         central = QWidget()
-        root_layout = QHBoxLayout(central)
-        root_layout.setContentsMargins(0, 0, 0, 0)
-        root_layout.setSpacing(0)
-        root_layout.addWidget(sidebar)
-        root_layout.addWidget(content, 1)
+        root = QHBoxLayout(central)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
+        root.addWidget(sidebar)
+        root.addWidget(self.pages, 1)
         self.setCentralWidget(central)
-        self.statusBar().showMessage("SnapTranslate · 离线桌面应用开发中")
+        self.setStyleSheet(self._stylesheet())
+        self.statusBar().showMessage("就绪 · 截图和翻译均在本机处理")
         self._register_global_hotkey(self._saved_hotkey())
+        self._refresh_translation_status()
+
+    @staticmethod
+    def _stylesheet() -> str:
+        return """
+        QMainWindow, QWidget { background: #f5f7fb; color: #202938; font-family: "Microsoft YaHei UI"; font-size: 10pt; }
+        #sidebar { background: #ffffff; border-right: 1px solid #e7ebf2; }
+        #brand { color: #17243a; font-size: 21pt; font-weight: 700; }
+        #tagline { color: #8b96a8; font-size: 8pt; letter-spacing: 1px; }
+        #navButton { text-align: left; padding: 12px 14px; border: 0; border-radius: 9px; color: #667085; background: transparent; }
+        #navButton:hover { background: #f3f6fb; color: #243b60; }
+        #navButton:checked { background: #eaf1ff; color: #285fbd; font-weight: 600; }
+        #localBadge { color: #24845a; background: #eaf7f0; border-radius: 8px; padding: 9px; font-size: 8pt; }
+        #pageTitle { font-size: 23pt; font-weight: 700; color: #17243a; }
+        #subtitle { color: #7c8798; }
+        #panel { background: #ffffff; border: 1px solid #e7ebf2; border-radius: 12px; }
+        #panelTitle { font-size: 10pt; font-weight: 600; color: #344054; }
+        #muted { color: #8993a3; font-size: 9pt; }
+        QPlainTextEdit { background: #fbfcfe; border: 1px solid #e6eaf0; border-radius: 8px; padding: 12px; selection-background-color: #cfe0ff; }
+        QComboBox, QLineEdit { background: #ffffff; border: 1px solid #dfe5ee; border-radius: 7px; padding: 8px 10px; min-height: 20px; }
+        QPushButton { background: #ffffff; border: 1px solid #dfe5ee; border-radius: 8px; padding: 9px 14px; }
+        QPushButton:hover { background: #f1f5fb; }
+        #primaryButton { background: #326bd1; color: white; border: 0; font-weight: 600; padding: 11px 18px; }
+        #primaryButton:hover { background: #285bb6; }
+        #statusHint { color: #718096; padding: 5px 2px; }
+        """
+
+    def _panel(self, title: str, subtitle: str = "") -> tuple[QFrame, QVBoxLayout]:
+        panel = QFrame()
+        panel.setObjectName("panel")
+        layout = QVBoxLayout(panel)
+        layout.setContentsMargins(16, 14, 16, 14)
+        layout.setSpacing(10)
+        heading = QLabel(title)
+        heading.setObjectName("panelTitle")
+        layout.addWidget(heading)
+        if subtitle:
+            detail = QLabel(subtitle)
+            detail.setObjectName("muted")
+            layout.addWidget(detail)
+        return panel, layout
+
+    def _page_header(self, title: str, subtitle: str) -> QVBoxLayout:
+        layout = QVBoxLayout()
+        heading = QLabel(title)
+        heading.setObjectName("pageTitle")
+        detail = QLabel(subtitle)
+        detail.setObjectName("subtitle")
+        layout.addWidget(heading)
+        layout.addWidget(detail)
+        return layout
+
+    def _language_selector(self, default: str) -> QComboBox:
+        combo = QComboBox()
+        for label, code in LANGUAGES.items():
+            combo.addItem(label, code)
+        combo.setCurrentIndex(max(0, combo.findData(default)))
+        return combo
 
     def _build_capture_page(self) -> QWidget:
         page = QWidget()
         layout = QVBoxLayout(page)
-        layout.setContentsMargins(40, 36, 40, 36)
-        layout.setSpacing(14)
-        heading = QLabel("截图识别")
-        heading.setStyleSheet("font-size: 24px; font-weight: 600;")
-        description = QLabel("框选屏幕区域，使用本地 PaddleOCR 识别文字。")
-        description.setStyleSheet("color: #777;")
-        self.capture_button = QPushButton("开始截图识别")
-        self.capture_button.setMinimumHeight(42)
+        layout.setContentsMargins(30, 26, 30, 22)
+        layout.setSpacing(16)
+        layout.addLayout(self._page_header(
+            "截图翻译", "框选屏幕内容，自动识别文字并使用本地模型翻译。"
+        ))
+
+        toolbar = QHBoxLayout()
+        self.capture_button = QPushButton("⌗  开始截图  ·  Ctrl+Shift+S")
+        self.capture_button.setObjectName("primaryButton")
         self.capture_button.clicked.connect(self.start_screenshot)
-        self.ocr_output = QTextEdit()
-        self.ocr_output.setPlaceholderText("识别结果会显示在这里……")
-        self.ocr_output.setAcceptRichText(False)
-        copy_button = QPushButton("复制识别结果")
-        copy_button.clicked.connect(lambda: self._copy_result())
-        layout.addWidget(heading)
-        layout.addWidget(description)
-        layout.addWidget(self.capture_button, 0, Qt.AlignmentFlag.AlignLeft)
-        layout.addWidget(self.ocr_output, 1)
-        layout.addWidget(copy_button, 0, Qt.AlignmentFlag.AlignRight)
+        toolbar.addWidget(self.capture_button)
+        toolbar.addStretch()
+        toolbar.addWidget(QLabel("原文语言"))
+        self.capture_source = self._language_selector("ja")
+        toolbar.addWidget(self.capture_source)
+        arrow = QLabel("→")
+        toolbar.addWidget(arrow)
+        toolbar.addWidget(QLabel("翻译为"))
+        self.capture_target = self._language_selector("zh")
+        toolbar.addWidget(self.capture_target)
+        layout.addLayout(toolbar)
+
+        panes = QHBoxLayout()
+        panes.setSpacing(14)
+        original_panel, original_layout = self._panel("识别原文", "OCR 结果 · 可编辑")
+        self.ocr_output = QPlainTextEdit()
+        self.ocr_output.setPlaceholderText("截图后，识别出的文字会显示在这里。")
+        original_layout.addWidget(self.ocr_output, 1)
+        original_actions = QHBoxLayout()
+        copy_original = QPushButton("复制原文")
+        copy_original.clicked.connect(lambda: self._copy(self.ocr_output))
+        original_actions.addStretch()
+        original_actions.addWidget(copy_original)
+        original_layout.addLayout(original_actions)
+
+        translated_panel, translated_layout = self._panel("翻译结果", "离线翻译 · 不需要联网")
+        self.translation_output = QPlainTextEdit()
+        self.translation_output.setPlaceholderText("翻译结果会显示在这里。")
+        translated_layout.addWidget(self.translation_output, 1)
+        translated_actions = QHBoxLayout()
+        self.translation_hint = QLabel("等待截图")
+        self.translation_hint.setObjectName("muted")
+        copy_translation = QPushButton("复制译文")
+        copy_translation.clicked.connect(lambda: self._copy(self.translation_output))
+        translated_actions.addWidget(self.translation_hint, 1)
+        translated_actions.addWidget(copy_translation)
+        translated_layout.addLayout(translated_actions)
+        panes.addWidget(original_panel, 1)
+        panes.addWidget(translated_panel, 1)
+        layout.addLayout(panes, 1)
+
+        bottom = QHBoxLayout()
+        self.workflow_status = QLabel("准备就绪 · 首次运行会初始化 OCR 模型")
+        self.workflow_status.setObjectName("statusHint")
+        bottom.addWidget(self.workflow_status, 1)
+        self.translate_again_button = QPushButton("重新翻译")
+        self.translate_again_button.clicked.connect(self._translate_current_ocr)
+        bottom.addWidget(self.translate_again_button)
+        layout.addLayout(bottom)
+        return page
+
+    def _build_text_page(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(30, 26, 30, 22)
+        layout.setSpacing(16)
+        layout.addLayout(self._page_header("文本翻译", "粘贴文字，直接调用已安装的本地翻译模型。"))
+        language_row = QHBoxLayout()
+        language_row.addWidget(QLabel("源语言"))
+        self.text_source = self._language_selector("ja")
+        language_row.addWidget(self.text_source)
+        language_row.addWidget(QLabel("目标语言"))
+        self.text_target = self._language_selector("zh")
+        language_row.addWidget(self.text_target)
+        language_row.addStretch()
+        layout.addLayout(language_row)
+
+        source_panel, source_layout = self._panel("输入文本")
+        self.text_input = QPlainTextEdit()
+        self.text_input.setPlaceholderText("在这里输入或粘贴需要翻译的内容……")
+        source_layout.addWidget(self.text_input, 1)
+        target_panel, target_layout = self._panel("翻译结果")
+        self.text_translation_output = QPlainTextEdit()
+        self.text_translation_output.setReadOnly(True)
+        self.text_translation_output.setPlaceholderText("翻译结果会显示在这里。")
+        target_layout.addWidget(self.text_translation_output, 1)
+        layout.addWidget(source_panel, 1)
+        layout.addWidget(target_panel, 1)
+
+        actions = QHBoxLayout()
+        self.text_translate_button = QPushButton("开始翻译")
+        self.text_translate_button.setObjectName("primaryButton")
+        self.text_translate_button.clicked.connect(self._translate_text)
+        actions.addWidget(self.text_translate_button)
+        self.text_translation_status = QLabel("翻译模型安装后即可离线使用")
+        self.text_translation_status.setObjectName("muted")
+        actions.addWidget(self.text_translation_status, 1)
+        copy = QPushButton("复制译文")
+        copy.clicked.connect(lambda: self._copy(self.text_translation_output))
+        actions.addWidget(copy)
+        layout.addLayout(actions)
+        return page
+
+    def _build_history_page(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(30, 26, 30, 22)
+        layout.addLayout(self._page_header("历史记录", "本地历史记录功能将在后续阶段接入。"))
+        panel, panel_layout = self._panel("最近任务")
+        message = QLabel("目前尚未启用历史记录保存。截图和翻译内容暂时只保留在当前窗口。")
+        message.setWordWrap(True)
+        message.setObjectName("muted")
+        panel_layout.addWidget(message)
+        layout.addWidget(panel)
+        layout.addStretch()
         return page
 
     def _build_settings_page(self) -> QWidget:
         page = QWidget()
         layout = QVBoxLayout(page)
-        layout.setContentsMargins(40, 36, 40, 36)
-        layout.setSpacing(14)
-        heading = QLabel("设置")
-        heading.setStyleSheet("font-size: 24px; font-weight: 600;")
-        label = QLabel("全局截图快捷键")
-        hint = QLabel("应用在后台运行时也可触发截图。默认 Ctrl+Shift+S。")
-        hint.setStyleSheet("color: #777;")
+        layout.setContentsMargins(30, 26, 30, 22)
+        layout.setSpacing(16)
+        layout.addLayout(self._page_header("设置", "管理快捷键与本地模型状态。"))
+
+        hotkey_panel, hotkey_layout = self._panel("全局截图快捷键")
+        hint = QLabel("即使软件在后台运行，也可以使用快捷键快速框选屏幕。")
+        hint.setObjectName("muted")
         self.hotkey_input = QLineEdit(self._saved_hotkey())
-        self.hotkey_input.setPlaceholderText("例如 Ctrl+Shift+S")
-        self.hotkey_input.setMaximumWidth(300)
+        self.hotkey_input.setMaximumWidth(280)
         save_button = QPushButton("保存快捷键")
         save_button.clicked.connect(self.save_hotkey)
-        layout.addWidget(heading)
-        layout.addWidget(label)
-        layout.addWidget(self.hotkey_input)
-        layout.addWidget(hint)
-        layout.addWidget(save_button, 0, Qt.AlignmentFlag.AlignLeft)
-        layout.addStretch()
-        return page
+        hotkey_row = QHBoxLayout()
+        hotkey_row.addWidget(self.hotkey_input)
+        hotkey_row.addWidget(save_button)
+        hotkey_row.addStretch()
+        hotkey_layout.addWidget(hint)
+        hotkey_layout.addLayout(hotkey_row)
+        layout.addWidget(hotkey_panel)
 
-    @staticmethod
-    def _make_placeholder(title: str, description: str) -> QWidget:
-        page = QWidget()
-        layout = QVBoxLayout(page)
-        layout.setContentsMargins(40, 36, 40, 36)
-        heading = QLabel(title)
-        heading.setStyleSheet("font-size: 24px; font-weight: 600;")
-        detail = QLabel(description)
-        detail.setWordWrap(True)
-        detail.setStyleSheet("color: #777;")
-        layout.addWidget(heading)
-        layout.addWidget(detail)
+        model_panel, model_layout = self._panel("本地模型")
+        self.ocr_model_status = QLabel("OCR：按需加载，首次识别需要初始化模型")
+        self.translation_model_status = QLabel("翻译：检查中…")
+        for item in (self.ocr_model_status, self.translation_model_status):
+            item.setObjectName("muted")
+            model_layout.addWidget(item)
+        install_hint = QLabel(
+            '安装翻译组件：py -m pip install -e ".[translation]"，'
+            "然后运行 py scripts/install_translation_models.py（首次安装需要网络）。"
+        )
+        install_hint.setWordWrap(True)
+        install_hint.setObjectName("muted")
+        model_layout.addWidget(install_hint)
+        layout.addWidget(model_panel)
         layout.addStretch()
         return page
 
@@ -149,7 +322,6 @@ class MainWindow(QMainWindow):
             hotkey = GlobalHotkey(shortcut)
             hotkey.activated.connect(self.start_screenshot)
             self._hotkey = hotkey
-            self.statusBar().showMessage(f"全局截图快捷键：{shortcut}")
         except (RuntimeError, ValueError, OSError) as exc:
             self._hotkey = None
             self.statusBar().showMessage(f"全局快捷键不可用：{exc}", 10000)
@@ -173,8 +345,8 @@ class MainWindow(QMainWindow):
     def start_screenshot(self) -> None:
         if self._overlay is not None:
             return
-        if self._ocr_thread is not None and self._ocr_thread.isRunning():
-            self.statusBar().showMessage("请等待当前截图识别完成", 3000)
+        if self._worker_thread is not None and self._worker_thread.isRunning():
+            self.statusBar().showMessage("请等待当前任务完成", 3000)
             return
         self.hide()
         self._overlay = ScreenshotOverlay()
@@ -189,7 +361,7 @@ class MainWindow(QMainWindow):
         self.show()
         self.raise_()
         self.activateWindow()
-        self.statusBar().showMessage("已取消截图", 3000)
+        self.statusBar().showMessage("已取消截图", 2500)
 
     def _on_region_selected(self, left: int, top: int, width: int, height: int) -> None:
         self._overlay = None
@@ -201,48 +373,137 @@ class MainWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.critical(self, "截图失败", str(exc))
             return
-        self._run_ocr(self._temporary_image)
+        self._run_screenshot_pipeline(self._temporary_image)
 
-    def _run_ocr(self, image_path: Path) -> None:
-        if self._ocr_thread is not None and self._ocr_thread.isRunning():
-            QMessageBox.information(self, "请稍候", "上一张截图仍在识别中。")
+    def _run_screenshot_pipeline(self, image_path: Path) -> None:
+        if self._worker_thread is not None and self._worker_thread.isRunning():
             return
         self.capture_button.setEnabled(False)
-        self.ocr_output.setPlainText("正在识别……")
+        self.translate_again_button.setEnabled(False)
+        self.ocr_output.clear()
+        self.translation_output.clear()
+        self.translation_hint.setText("处理中…")
         thread = QThread(self)
-        worker = OCRWorker(image_path, self.ocr_engine)
-        worker.moveToThread(thread)
-        thread.started.connect(worker.run)
-        worker.finished.connect(self._on_ocr_finished)
-        worker.failed.connect(self._on_ocr_failed)
-        worker.finished.connect(thread.quit)
-        worker.failed.connect(thread.quit)
-        thread.finished.connect(worker.deleteLater)
-        thread.finished.connect(self._on_ocr_thread_finished)
-        thread.finished.connect(thread.deleteLater)
-        self._ocr_thread = thread
-        self._ocr_worker = worker
+        worker = ScreenshotTranslationWorker(
+            image_path,
+            self.ocr_engine,
+            self.translation_engine,
+            str(self.capture_source.currentData()),
+            str(self.capture_target.currentData()),
+        )
+        self._connect_worker(thread, worker)
+        self.workflow_status.setText("正在启动 OCR…")
         thread.start()
 
-    def _on_ocr_finished(self, text: str) -> None:
-        self.ocr_output.setPlainText(text or "未识别到文字。")
+    def _translate_current_ocr(self) -> None:
+        text = self.ocr_output.toPlainText().strip()
+        if not text:
+            self.translation_hint.setText("没有可翻译的原文")
+            return
+        self._start_text_worker(
+            text,
+            str(self.capture_source.currentData()),
+            str(self.capture_target.currentData()),
+            self.translation_output,
+            self.translation_hint,
+            self.translate_again_button,
+        )
 
-    def _on_ocr_failed(self, message: str) -> None:
-        self.ocr_output.setPlainText("")
-        QMessageBox.critical(self, "OCR 识别失败", message)
+    def _translate_text(self) -> None:
+        text = self.text_input.toPlainText().strip()
+        if not text:
+            self.text_translation_status.setText("请先输入需要翻译的文字")
+            return
+        self._start_text_worker(
+            text,
+            str(self.text_source.currentData()),
+            str(self.text_target.currentData()),
+            self.text_translation_output,
+            self.text_translation_status,
+            self.text_translate_button,
+        )
 
-    def _on_ocr_thread_finished(self) -> None:
+    def _start_text_worker(
+        self, text: str, source: str, target: str,
+        output: QPlainTextEdit, status: QLabel, button: QPushButton,
+    ) -> None:
+        if self._worker_thread is not None and self._worker_thread.isRunning():
+            self.statusBar().showMessage("请等待当前任务完成", 2500)
+            return
+        output.clear()
+        status.setText("正在本地翻译…")
+        button.setEnabled(False)
+        thread = QThread(self)
+        worker = TextTranslationWorker(
+            text, self.translation_engine, source, target, output, status
+        )
+        self._connect_worker(thread, worker, button)
+        thread.start()
+
+    def _connect_worker(
+        self, thread: QThread, worker: QObject,
+        button: QPushButton | None = None,
+    ) -> None:
+        worker.moveToThread(thread)
+        thread.started.connect(worker.run)
+        if isinstance(worker, ScreenshotTranslationWorker):
+            worker.ocr_finished.connect(self.ocr_output.setPlainText)
+            worker.translation_finished.connect(self.translation_output.setPlainText)
+            worker.progress.connect(self._on_screenshot_progress)
+            worker.translation_finished.connect(
+                lambda text: self.translation_hint.setText(
+                    "翻译完成" if text else "没有识别到可翻译文字"
+                )
+            )
+            worker.failed.connect(self._on_screenshot_failed)
+        else:
+            worker.finished.connect(worker.output.setPlainText)
+            worker.finished.connect(lambda text: worker.status.setText("翻译完成"))
+            worker.failed.connect(lambda message: worker.status.setText(message))
+        worker.failed.connect(self._on_worker_error)
+        thread.finished.connect(worker.deleteLater)
+        thread.finished.connect(self._on_worker_thread_finished)
+        thread.finished.connect(thread.deleteLater)
+        self._worker_thread = thread
+        self._worker = worker
+        self._active_button = button
+        thread.start()
+
+    def _on_screenshot_progress(self, message: str) -> None:
+        self.workflow_status.setText(message)
+        self.translation_hint.setText(message)
+
+    def _on_screenshot_failed(self, message: str) -> None:
+        self.translation_hint.setText(f"翻译/识别失败：{message}")
+        self.workflow_status.setText("任务未完成")
+
+    def _on_worker_error(self, message: str) -> None:
+        self.statusBar().showMessage(message, 10000)
+
+    def _on_worker_thread_finished(self) -> None:
         self.capture_button.setEnabled(True)
+        self.translate_again_button.setEnabled(True)
+        if getattr(self, "_active_button", None) is not None:
+            self._active_button.setEnabled(True)
+            self._active_button = None
         if self._temporary_image is not None:
             self._temporary_image.unlink(missing_ok=True)
             self._temporary_image = None
-        self._ocr_thread = None
-        self._ocr_worker = None
+        self._worker_thread = None
+        self._worker = None
 
-    def _copy_result(self) -> None:
-        from PySide6.QtWidgets import QApplication
-        QApplication.clipboard().setText(self.ocr_output.toPlainText())
-        self.statusBar().showMessage("识别结果已复制", 2500)
+    def _refresh_translation_status(self) -> None:
+        status = self.translation_engine.status()
+        if not status.available:
+            detail = "翻译组件未安装"
+        else:
+            detail = "已安装语言：" + (", ".join(status.installed_languages) or "暂无语言包")
+        self.translation_model_status.setText(f"翻译：{detail}")
+        self.text_translation_status.setText(detail)
+
+    @staticmethod
+    def _copy(editor: QPlainTextEdit) -> None:
+        QApplication.clipboard().setText(editor.toPlainText())
 
     def _select_navigation(self, index: int) -> None:
         self.pages.setCurrentIndex(index)
@@ -252,7 +513,7 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event) -> None:  # noqa: N802
         if self._hotkey is not None:
             self._hotkey.close()
-        if self._ocr_thread is not None and self._ocr_thread.isRunning():
-            self._ocr_thread.quit()
-            self._ocr_thread.wait()
+        if self._worker_thread is not None and self._worker_thread.isRunning():
+            self._worker_thread.quit()
+            self._worker_thread.wait()
         super().closeEvent(event)
