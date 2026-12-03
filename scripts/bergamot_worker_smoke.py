@@ -100,12 +100,12 @@ def main() -> int:
         timeout.stop()
         if result is not None:
             print(json.dumps(result, ensure_ascii=False))
-        # The default profile outlives this page. Exit as soon as the page has
-        # actually been destroyed rather than waiting on profile shutdown.
+        # Do not wait for QObject.destroyed: Qt WebEngine may defer that signal
+        # until its profile shuts down, which can keep this standalone smoke
+        # test's event loop alive indefinitely. Stop the page and exit now;
+        # QApplication owns the page and will tear it down during shutdown.
         page.stop()
-        page.deleteLater()
-
-    page.destroyed.connect(lambda: app.exit(exit_code))
+        app.exit(exit_code)
 
     def poll_result() -> None:
         page.runJavaScript(
