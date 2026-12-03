@@ -17,7 +17,7 @@ Offline OCR and translation desktop application for Windows, built entirely with
 ## Requirements
 
 - Windows 10 or Windows 11
-- Python 3.11 (64-bit)
+- Python 3.14 (64-bit)
 - Git
 
 ## Development setup
@@ -25,30 +25,30 @@ Offline OCR and translation desktop application for Windows, built entirely with
 PowerShell:
 
 ```powershell
-py -3.11 -m venv .venv
+py -3.14 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-pip install -e ".[dev]"
+py -m pip install --upgrade pip
+py -m pip install -r requirements.txt
+py -m pip install -e ".[dev]"
 ```
 
-If PowerShell blocks virtual-environment activation, run:
+If PowerShell blocks virtual-environment activation, use the environment's Python directly:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m pip install -e .
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
 ```
 
 ## Run
 
 ```powershell
-python main.py
+py main.py
 ```
 
 ## Run tests
 
 ```powershell
-python -m pytest
+py -m pytest -v
 ```
 
 ## Project layout
