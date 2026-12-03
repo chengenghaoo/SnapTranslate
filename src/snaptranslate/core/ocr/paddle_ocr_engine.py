@@ -96,8 +96,7 @@ class PaddleOCREngine:
             from paddleocr import PaddleOCR
         except ImportError as exc:
             raise RuntimeError(
-                "PaddleOCR is not installed. Install the OCR extra with "
-                "'py -m pip install -e ".[ocr]"'."
+                'PaddleOCR is not installed. Install OCR with: py -m pip install -e ".[ocr]".'
             ) from exc
 
         self._pipeline = PaddleOCR(
