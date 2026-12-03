@@ -1,3 +1,5 @@
+importScripts("./bergamot-translator.js");
+
 /* SnapTranslate Bergamot Web Worker.
  * Based on Mozilla Firefox Translations' public worker integration.
  * Keep this file beside bergamot-translator.js so importScripts resolves locally.
