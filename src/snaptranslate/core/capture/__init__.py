@@ -1,0 +1,1 @@
+"""Desktop screenshot capture utilities."""
