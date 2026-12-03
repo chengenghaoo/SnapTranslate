@@ -454,9 +454,12 @@ class MainWindow(QMainWindow):
             worker.progress.connect(self._on_screenshot_progress)
             worker.translation_finished.connect(self._on_screenshot_translation_finished)
             worker.failed.connect(self._on_screenshot_failed)
+            worker.translation_finished.connect(thread.quit)
         else:
             worker.finished.connect(worker.output.setPlainText)
             worker.failed.connect(self._on_text_translation_failed)
+            worker.finished.connect(thread.quit)
+        worker.failed.connect(thread.quit)
         worker.failed.connect(self._on_worker_error)
         thread.finished.connect(worker.deleteLater)
         thread.finished.connect(self._on_worker_thread_finished)
