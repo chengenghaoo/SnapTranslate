@@ -2,16 +2,16 @@
 
 ## Phase 1 scope
 
-The first milestone establishes a reproducible Python environment and a launchable PySide6 shell. It deliberately does not include OCR or translation model dependencies yet.
+The first milestone establishes a reproducible Python 3.14 environment and a launchable PySide6 shell. It deliberately does not include OCR or translation model dependencies yet.
 
 ### Local setup
 
-1. Install 64-bit Python 3.11.
-2. Create and activate a virtual environment.
+1. Install 64-bit Python 3.14.
+2. Create and activate a virtual environment with `py -3.14 -m venv .venv`.
 3. Install runtime and development dependencies.
 4. Install the package in editable mode.
-5. Launch with `python main.py`.
-6. Run tests with `python -m pytest`.
+5. Launch with `py main.py`.
+6. Run tests with `py -m pytest -v`.
 
 ### Engineering rules
 
@@ -21,6 +21,7 @@ The first milestone establishes a reproducible Python environment and a launchab
 - Store user data under the operating system's user data directory, not beside the executable.
 - Do not commit downloaded model weights or user data.
 - Core OCR and translation functionality must be testable with network access disabled.
+- Evaluate every native or machine-learning dependency against Python 3.14 and Windows x64 before adoption.
 
 ## Model evaluation gate
 
@@ -33,5 +34,6 @@ Before selecting production models, record for each candidate:
 - Peak memory use
 - Translation quality on a fixed Chinese/English/Japanese test set
 - Whether runtime inference works fully offline
+- Availability of compatible Windows x64 wheels for Python 3.14
 
 Do not treat a model as selected until it passes the evaluation gate.
