@@ -5,10 +5,9 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import QThread, QSettings, Qt
-from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (
     QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox, QPushButton,
-    QShortcut, QStackedWidget, QTextEdit, QVBoxLayout, QWidget,
+    QStackedWidget, QTextEdit, QVBoxLayout, QWidget,
 )
 
 from snaptranslate.core.capture.screen_capture import capture_region
@@ -34,7 +33,6 @@ class MainWindow(QMainWindow):
         self._ocr_thread: QThread | None = None
         self._ocr_worker: OCRWorker | None = None
         self._temporary_image: Path | None = None
-        self._app_shortcut: QShortcut | None = None
 
         self.pages = QStackedWidget()
         self._nav_buttons: list[QPushButton] = []
