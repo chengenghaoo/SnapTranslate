@@ -150,9 +150,11 @@ class MainWindow(QMainWindow):
         layout.addWidget(detail)
         return layout
 
-    def _language_selector(self, default: str) -> QComboBox:
+    def _language_selector(self, default: str, include_auto: bool = True) -> QComboBox:
         combo = QComboBox()
         for label, code in LANGUAGES.items():
+            if code == "auto" and not include_auto:
+                continue
             combo.addItem(label, code)
         combo.setCurrentIndex(max(0, combo.findData(default)))
         return combo
@@ -178,7 +180,7 @@ class MainWindow(QMainWindow):
         arrow = QLabel("→")
         toolbar.addWidget(arrow)
         toolbar.addWidget(QLabel("翻译为"))
-        self.capture_target = self._language_selector("zh")
+        self.capture_target = self._language_selector("zh", include_auto=False)
         toolbar.addWidget(self.capture_target)
         layout.addLayout(toolbar)
 
@@ -232,7 +234,7 @@ class MainWindow(QMainWindow):
         self.text_source = self._language_selector("auto")
         language_row.addWidget(self.text_source)
         language_row.addWidget(QLabel("目标语言"))
-        self.text_target = self._language_selector("zh")
+        self.text_target = self._language_selector("zh", include_auto=False)
         language_row.addWidget(self.text_target)
         language_row.addStretch()
         layout.addLayout(language_row)
