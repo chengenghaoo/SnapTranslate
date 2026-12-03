@@ -52,9 +52,18 @@ Before implementation is accepted:
 
 ## PySide6 integration proof of concept
 
-Investigate hosting the official JavaScript/WASM engine inside a local,
-hidden Qt WebEngine page. The application remains a Python/PySide6 desktop app;
-Qt WebEngine is only the translation runtime host.
+Host the official JavaScript/WASM engine inside a hidden Qt WebEngine page.
+The application remains a Python/PySide6 desktop app; Qt WebEngine is only the
+translation runtime host. Use a dedicated Web Worker so CPU inference never
+blocks the PySide6 interface. A small loopback-only HTTP server may expose the
+pinned runtime assets and already-installed model files to that page; the page
+must not contact external hosts.
+
+The official Firefox glue is vendored unchanged at
+\`vendor/bergamot/bergamot-translator.js\`, pinned to Firefox commit
+\`48d55cf7ec80093903e2ef7f58b61a84a22ef716\` (runtime \`v0.6.0+eea6e5a8\`).
+Its MPL-2.0 notice and license are retained beside the file. The glue and WASM
+binary must always be updated as a compatible pair.
 
 The proof of concept must establish:
 
