@@ -19,6 +19,7 @@ def make_package(root: Path, source: str = "zh", target: str = "en") -> Path:
     model.mkdir(parents=True)
     tokenizer.mkdir(parents=True)
     (model / "config.json").write_text("{}", encoding="utf-8")
+    (package / "package.json").write_text('{"model_id":"opus-mt-zh-en","source":"zh","target":"en","source_prefix":""}', encoding="utf-8")
     for name in ("tokenizer_config.json", "vocab.json", "source.spm", "target.spm"):
         (tokenizer / name).write_text("{}", encoding="utf-8")
     return package
