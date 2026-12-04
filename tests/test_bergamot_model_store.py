@@ -139,6 +139,17 @@ def test_catalog_does_not_invent_unsupported_direct_pairs():
     assert ("ja", "zh") not in directions
 
 
+def test_catalog_selects_released_english_to_chinese_split_vocab_model():
+    selected = select_released_models(parse_model_registry(registry_fixture()))
+    model = next(item for item in selected if item.direction == ("en", "zh"))
+
+    assert model.architecture == "base-memory"
+    assert model.release_status == "Release"
+    assert {item.name for item in model.artifacts} == {
+        "model", "lex", "srcvocab", "trgvocab"
+    }
+
+
 def test_model_store_uses_separate_directory_per_direction(tmp_path):
     models = select_released_models(parse_model_registry(registry_fixture()))
     store = BergamotModelStore(tmp_path)
