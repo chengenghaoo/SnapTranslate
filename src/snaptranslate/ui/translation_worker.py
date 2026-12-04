@@ -8,7 +8,7 @@ from PySide6.QtCore import QObject, Signal, Slot
 from PySide6.QtWidgets import QLabel, QPlainTextEdit
 
 from snaptranslate.core.ocr.paddle_ocr_engine import PaddleOCREngine
-from snaptranslate.core.translation.argos_engine import ArgosTranslationEngine
+from snaptranslate.core.translation.engine import TranslationEngine
 
 
 class ScreenshotTranslationWorker(QObject):
@@ -21,7 +21,7 @@ class ScreenshotTranslationWorker(QObject):
         self,
         image_path: Path,
         ocr_engine: PaddleOCREngine,
-        translation_engine: ArgosTranslationEngine,
+        translation_engine: TranslationEngine,
         source: str,
         target: str,
     ) -> None:
@@ -58,7 +58,7 @@ class TextTranslationWorker(QObject):
     def __init__(
         self,
         text: str,
-        engine: ArgosTranslationEngine,
+        engine: TranslationEngine,
         source: str,
         target: str,
         output: QPlainTextEdit,
