@@ -4,6 +4,7 @@
 
 - Versioned catalog with pinned immutable upstream revisions and per-model license.
 - Build script converts a pinned OPUS-MT checkpoint to CTranslate2 INT8 and emits a ZIP, SHA-256 sidecar, and catalog entry.
+- Each archive includes the upstream model card when supplied, a generated attribution NOTICE, and the complete license text for the declared license.
 - HTTPS-only package downloader with byte progress and cancellation.
 - SHA-256 and optional exact-size verification before extraction.
 - ZIP traversal/symlink, file-count, and expanded-size protections.
@@ -21,11 +22,17 @@
 
 ## Build packages
 
+Run from the repository root in the project virtual environment:
+
 ```powershell
+py -m pip install -e ".[translation-convert]"
 py scripts/build_translation_packages.py --model-id Helsinki-NLP/opus-mt-zh-en --source zh --target en --revision cf109095479db38d6df799875e34039d4938aaa6 --license CC-BY-4.0 --label "中文 → 英文"
 py scripts/build_translation_packages.py --model-id Helsinki-NLP/opus-mt-en-zh --source en --target zh --revision f262679c3e5af05c48745d6dc6c21b3a538cf1b7 --license Apache-2.0 --label "英文 → 中文" --source-prefix ">>cmn_Hans<<"
 ```
 
+The build downloads the corresponding license text from its canonical publisher
+and includes it with the model card and generated attribution notice. The build
+machine therefore needs access to Hugging Face and the license publisher.
 The output archives are written under `artifacts/translation-packages`.
 Model binaries are not committed to Git.
 
