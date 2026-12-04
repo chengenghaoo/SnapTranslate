@@ -2,13 +2,15 @@
 
 Run from the project root after fetching the pinned runtime:
     py scripts/bergamot_model_smoke.py
+    py scripts/bergamot_model_smoke.py --source en --target zh
 
-The first run downloads the official zh -> en model. Later runs reuse it.
+The first run downloads the selected official model. Later runs reuse it.
 Translation itself uses only local files and the local Qt WebEngine Worker.
 """
 
 from __future__ import annotations
 
+import argparse
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -36,15 +38,27 @@ RUNTIME_DIR = ROOT / "vendor" / "bergamot"
 WASM_PATH = RUNTIME_DIR / "bergamot-translator.wasm"
 GLUE_PATH = RUNTIME_DIR / "bergamot-translator.js"
 WORKER_PATH = RUNTIME_DIR / "translation-worker.js"
-SOURCE = "zh"
-TARGET = "en"
-SAMPLE_TEXT = "你好，欢迎使用 SnapTranslate。这是一段完全离线的中文翻译测试。"
+DEFAULT_SOURCE = "zh"
+DEFAULT_TARGET = "en"
+DEFAULT_SAMPLE_TEXT = "你好，欢迎使用 SnapTranslate。这是一段完全离线的中文翻译测试。"
+DEFAULT_TEXT_BY_DIRECTION = {
+    ("zh", "en"): DEFAULT_SAMPLE_TEXT,
+    ("en", "zh"): "Hello, welcome to SnapTranslate. This is a fully offline English translation test.",
+}
 
 
-def build_html(file_map: dict[str, str], precision: str) -> str:
+def build_html(
+    file_map: dict[str, str],
+    precision: str,
+    source: str,
+    target: str,
+    sample_text: str,
+) -> str:
     files_json = json.dumps(file_map, ensure_ascii=False)
     precision_json = json.dumps(precision)
-    sample_json = json.dumps(SAMPLE_TEXT, ensure_ascii=False)
+    source_json = json.dumps(source)
+    target_json = json.dumps(target)
+    sample_json = json.dumps(sample_text, ensure_ascii=False)
     return f"""<!doctype html>
 <html><head><meta charset="utf-8"><link rel="icon" href="data:,"></head><body>
 <script>
@@ -99,8 +113,8 @@ def build_html(file_map: dict[str, str], precision: str) -> str:
     worker.postMessage({{
       type: "load-model",
       requestId: loadId,
-      source: "{SOURCE}",
-      target: "{TARGET}",
+      source: {source_json},
+      target: {target_json},
       precision: {precision_json},
       files: modelFiles
     }}, transfer);
@@ -111,16 +125,16 @@ def build_html(file_map: dict[str, str], precision: str) -> str:
     worker.postMessage({{
       type: "translate",
       requestId: translateId,
-      source: "{SOURCE}",
-      target: "{TARGET}",
+      source: {source_json},
+      target: {target_json},
       text: {sample_json}
     }});
     const result = await translated;
     window.__bergamotModelSmokeResult = {{
       initialized: true,
       modelLoaded: true,
-      source: "{SOURCE}",
-      target: "{TARGET}",
+      source: {source_json},
+      target: {target_json},
       original: {sample_json},
       translated: result.text
     }};
@@ -134,7 +148,35 @@ def build_html(file_map: dict[str, str], precision: str) -> str:
 </body></html>"""
 
 
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", default=DEFAULT_SOURCE, help="源语言代码，例如 en")
+    parser.add_argument("--target", default=DEFAULT_TARGET, help="目标语言代码，例如 zh")
+    parser.add_argument(
+        "--text",
+        help="自定义测试文本；默认使用对应语言方向的内置测试句",
+    )
+    args = parser.parse_args()
+    args.source = args.source.strip().lower()
+    args.target = args.target.strip().lower()
+    if not args.source or not args.target or args.source == args.target:
+        parser.error("--source 和 --target 必须是不同的有效语言代码")
+    if len(args.source) > 12 or len(args.target) > 12:
+        parser.error("语言代码长度无效")
+    if args.text is None:
+        args.text = DEFAULT_TEXT_BY_DIRECTION.get(
+            (args.source, args.target),
+            f"SnapTranslate offline translation test: {args.source} to {args.target}.",
+        )
+    if not args.text.strip():
+        parser.error("--text 不能为空")
+    return args
+
+
 def main() -> int:
+    args = parse_args()
+    source, target, sample_text = args.source, args.target, args.text
+    direction = (source, target)
     missing = [
         str(path)
         for path in (WASM_PATH, GLUE_PATH, WORKER_PATH)
@@ -150,12 +192,12 @@ def main() -> int:
     print("正在读取 Mozilla 官方模型目录……", flush=True)
     models = BergamotModelCatalog().refresh()
     model = next(
-        (item for item in models if item.direction == (SOURCE, TARGET)),
+        (item for item in models if item.direction == direction),
         None,
     )
     if model is None:
         print(json.dumps(
-            {"error": f"Mozilla 模型目录当前没有 {SOURCE} → {TARGET} 正式模型"},
+            {"error": f"Mozilla 模型目录当前没有 {source} → {target} 正式模型"},
             ensure_ascii=False,
         ))
         return 1
@@ -221,7 +263,7 @@ def main() -> int:
     server_thread = Thread(target=server.serve_forever, daemon=True)
     server_thread.start()
 
-    app = QApplication(sys.argv)
+    app = QApplication([sys.argv[0]])
     page = QWebEnginePage(app)
     completed = False
     exit_code = 1
@@ -271,7 +313,10 @@ def main() -> int:
     )
     page.loadFinished.connect(on_load_finished)
     base_url = f"http://127.0.0.1:{server.server_port}/"
-    page.setHtml(build_html(file_map, precision), QUrl(base_url))
+    page.setHtml(
+        build_html(file_map, precision, source, target, sample_text),
+        QUrl(base_url),
+    )
     timeout.start(300000)
 
     def force_interrupt(_signum: int, _frame: object) -> None:
