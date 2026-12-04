@@ -223,6 +223,40 @@ class TranslationModelManager:
                     shutil.rmtree(backup)
         return True
 
+    def import_archive(self, model_id: str, archive_path: Path) -> bool:
+        """Validate and atomically install a user-provided model ZIP archive."""
+        spec = self._spec(model_id)
+        archive_path = Path(archive_path)
+        if not archive_path.is_file():
+            raise FileNotFoundError(f"找不到模型 ZIP 文件：{archive_path}")
+        target = self._target_dir(spec, self.model_root)
+        self.model_root.mkdir(parents=True, exist_ok=True)
+        self.download_root.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix=f"{model_id}-import-", dir=self.download_root) as temp:
+            staging = Path(temp) / "staging"
+            staging.mkdir()
+            self._safe_extract(archive_path, staging)
+            if not self._validate_package(staging, spec):
+                raise ValueError(
+                    "导入失败：ZIP 内容不完整，或模型 ID、语言方向、版本、许可证与模型目录不匹配。"
+                )
+            backup = self.model_root / f".{target.name}.backup"
+            if backup.exists():
+                shutil.rmtree(backup)
+            had_previous = target.exists()
+            if had_previous:
+                os.replace(target, backup)
+            try:
+                os.replace(staging, target)
+            except Exception:
+                if had_previous and backup.exists():
+                    os.replace(backup, target)
+                raise
+            else:
+                if backup.exists():
+                    shutil.rmtree(backup)
+        return True
+
     def remove(self, model_id: str) -> bool:
         spec = self._spec(model_id)
         target = self._target_dir(spec, self.model_root)
