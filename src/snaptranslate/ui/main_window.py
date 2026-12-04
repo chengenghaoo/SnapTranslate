@@ -7,6 +7,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QThread, QSettings, QStandardPaths, Qt
 from PySide6.QtWidgets import (
     QApplication,
+    QFileDialog,
     QComboBox,
     QFrame,
     QHBoxLayout,
@@ -350,9 +351,13 @@ class MainWindow(QMainWindow):
         self.model_install_button.clicked.connect(
             lambda: self._start_model_management("install")
         )
+        self.model_import_button = QPushButton("导入 ZIP")
+        self.model_import_button.clicked.connect(self._choose_model_archive)
+        self.model_import_button.setEnabled(False)
         model_actions.addWidget(self.model_direction_combo, 1)
         model_actions.addWidget(self.model_refresh_button)
         model_actions.addWidget(self.model_install_button)
+        model_actions.addWidget(self.model_import_button)
         model_layout.addLayout(model_actions)
         self.model_catalog_status = QLabel("点击“检查本地模型”查看安装状态。模型包发布后即可下载；当前尚未发布的模型会明确标注。")
         self.model_catalog_status.setWordWrap(True)
@@ -362,22 +367,37 @@ class MainWindow(QMainWindow):
         layout.addStretch()
         return page
 
-    def _start_model_management(self, action: str) -> None:
+    def _choose_model_archive(self) -> None:
+        selected = str(self.model_direction_combo.currentData() or "")
+        if "|" not in selected:
+            return
+        archive, _ = QFileDialog.getOpenFileName(
+            self, "选择 SnapTranslate 模型 ZIP", "", "模型压缩包 (*.zip)"
+        )
+        if archive:
+            self._start_model_management("import", Path(archive))
+
+    def _start_model_management(
+        self, action: str, archive_path: Path | None = None
+    ) -> None:
         if self._model_thread is not None and self._model_thread.isRunning():
             return
         source = target = ""
-        if action == "install":
+        if action in ("install", "import"):
             selected = str(self.model_direction_combo.currentData() or "")
             if "|" not in selected:
                 return
             source, target = selected.split("|", 1)
         self.model_refresh_button.setEnabled(False)
         self.model_install_button.setEnabled(False)
+        self.model_import_button.setEnabled(False)
         self.model_catalog_status.setText(
-            "正在检查本地模型…" if action == "refresh" else "正在下载并安装模型…"
+            "正在检查本地模型…" if action == "refresh"
+            else "正在验证并导入模型 ZIP…" if action == "import"
+            else "正在下载并安装模型…"
         )
         thread = QThread(self)
-        worker = ModelManagementWorker(action, source, target)
+        worker = ModelManagementWorker(action, source, target, archive_path)
         worker.moveToThread(thread)
         thread.started.connect(worker.run)
         worker.progress.connect(self.model_catalog_status.setText)
@@ -426,6 +446,7 @@ class MainWindow(QMainWindow):
         self.model_install_button.setEnabled(
             len(pair) == 2 and pair in self._downloadable_directions
         )
+        self.model_import_button.setEnabled(len(pair) == 2)
 
     def _on_model_management_failed(self, message: str) -> None:
         self.model_catalog_status.setText(f"模型操作失败：{message}")
