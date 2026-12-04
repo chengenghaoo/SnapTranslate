@@ -114,7 +114,7 @@ class ModelManagementWorker(QObject):
             manager = TranslationModelManager(model_root, catalog_path)
             specs = manager.list_models()
 
-            if self.action == "install":
+            if self.action in ("install", "import"):
                 selected = next(
                     (
                         spec for spec in specs
