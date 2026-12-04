@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QThread, QSettings, Qt
+from PySide6.QtCore import QObject, QThread, QSettings, QStandardPaths, Qt
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -23,7 +23,8 @@ from PySide6.QtWidgets import (
 
 from snaptranslate.core.capture.screen_capture import capture_region
 from snaptranslate.core.ocr.paddle_ocr_engine import PaddleOCREngine
-from snaptranslate.core.translation.argos_engine import ArgosTranslationEngine, LANGUAGES
+from snaptranslate.core.translation.argos_engine import LANGUAGES
+from snaptranslate.core.translation.ctranslate2_engine import CTranslate2TranslationEngine
 from snaptranslate.ui.global_hotkey import GlobalHotkey
 from snaptranslate.ui.screenshot_overlay import ScreenshotOverlay
 from snaptranslate.ui.translation_worker import (
@@ -44,7 +45,12 @@ class MainWindow(QMainWindow):
 
         self.settings = QSettings("SnapTranslate", "SnapTranslate")
         self.ocr_engine = PaddleOCREngine()
-        self.translation_engine = ArgosTranslationEngine()
+        app_data = Path(QStandardPaths.writableLocation(
+            QStandardPaths.StandardLocation.AppLocalDataLocation
+        ))
+        self.translation_model_root = app_data / "models" / "translation"
+        self.translation_engine = CTranslate2TranslationEngine(self.translation_model_root)
+        self._downloadable_directions: set[tuple[str, str]] = set()
         self._overlay: ScreenshotOverlay | None = None
         self._hotkey: GlobalHotkey | None = None
         self._worker_thread: QThread | None = None
@@ -322,23 +328,17 @@ class MainWindow(QMainWindow):
             item.setObjectName("muted")
             model_layout.addWidget(item)
         model_hint = QLabel(
-            "默认自动识别原文语言并翻译为 English；其他语言模型可按需下载。"
-            "下载完成后模型保存在本机，断网也可以使用。刷新模型目录和下载模型需要网络连接。"
+            "基础中英模型和其他语言模型均由本机管理。模型安装包发布后可在此下载；"
+            "安装完成后可完全离线使用。当前中英模型包尚未发布下载地址。"
         )
         model_hint.setWordWrap(True)
         model_hint.setObjectName("muted")
         model_layout.addWidget(model_hint)
 
         self.model_direction_combo = QComboBox()
-        for source, target, label in (
-            ("zh", "en", "中文 → 英文"),
-            ("en", "zh", "英文 → 中文"),
-            ("ja", "en", "日文 → 英文"),
-            ("en", "ja", "英文 → 日文"),
-            ("zh", "ja", "中文 → 日文"),
-            ("ja", "zh", "日文 → 中文"),
-        ):
-            self.model_direction_combo.addItem(label, f"{source}|{target}")
+        self.model_direction_combo.currentIndexChanged.connect(
+            self._update_model_install_button
+        )
         model_actions = QHBoxLayout()
         self.model_refresh_button = QPushButton("刷新模型目录")
         self.model_refresh_button.clicked.connect(
@@ -395,20 +395,37 @@ class MainWindow(QMainWindow):
     def _update_model_catalog(self, rows: list) -> None:
         installed = []
         downloadable = []
+        unpublished = []
+        self._downloadable_directions.clear()
+        self.model_direction_combo.blockSignals(True)
         self.model_direction_combo.clear()
         for source, target, label, status in rows:
+            self.model_direction_combo.addItem(
+                f"{label}（{status}）", f"{source}|{target}"
+            )
             if status == "已安装":
                 installed.append(label)
             elif status == "可下载":
-                downloadable.append((source, target, label))
-                self.model_direction_combo.addItem(label, f"{source}|{target}")
-        self.model_install_button.setEnabled(bool(downloadable))
+                downloadable.append(label)
+                self._downloadable_directions.add((source, target))
+            else:
+                unpublished.append(label)
+        self.model_direction_combo.blockSignals(False)
+        self._update_model_install_button()
         summary = (
             "已安装：" + ("、".join(installed) if installed else "暂无")
-            + "\n可下载：" + ("、".join(item[2] for item in downloadable) if downloadable else "暂无")
+            + "\n可下载：" + ("、".join(downloadable) if downloadable else "暂无")
+            + "\n尚未发布：" + ("、".join(unpublished) if unpublished else "暂无")
         )
         self.model_catalog_status.setText(summary)
         self._refresh_translation_status()
+
+    def _update_model_install_button(self, *_args) -> None:
+        selected = str(self.model_direction_combo.currentData() or "")
+        pair = tuple(selected.split("|", 1)) if "|" in selected else ()
+        self.model_install_button.setEnabled(
+            len(pair) == 2 and pair in self._downloadable_directions
+        )
 
     def _on_model_management_failed(self, message: str) -> None:
         self.model_catalog_status.setText(f"模型操作失败：{message}")
@@ -416,9 +433,7 @@ class MainWindow(QMainWindow):
 
     def _on_model_thread_finished(self) -> None:
         self.model_refresh_button.setEnabled(True)
-        self.model_install_button.setEnabled(
-            self.model_direction_combo.count() > 0
-        )
+        self._update_model_install_button()
         self._model_thread = None
         self._model_worker = None
 
@@ -617,11 +632,15 @@ class MainWindow(QMainWindow):
                 self._active_text_status.setText("翻译完成")
 
     def _refresh_translation_status(self) -> None:
-        status = self.translation_engine.status()
-        if not status.available:
-            detail = "翻译组件未安装"
+        directions = sorted(self.translation_engine.available_directions())
+        if directions:
+            labels = [f"{source} → {target}" for source, target in directions]
+            detail = "CTranslate2 CPU INT8 · 已安装方向：" + "、".join(labels)
         else:
-            detail = "已安装语言：" + (", ".join(status.installed_languages) or "暂无语言包")
+            detail = (
+                "CTranslate2 CPU INT8 · 尚未安装翻译模型。"
+                "模型安装包发布后，可在下方模型管理中安装。"
+            )
         self.translation_model_status.setText(f"翻译：{detail}")
         self.text_translation_status.setText(detail)
 
