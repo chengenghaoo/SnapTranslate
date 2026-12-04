@@ -340,7 +340,7 @@ class MainWindow(QMainWindow):
             self._update_model_install_button
         )
         model_actions = QHBoxLayout()
-        self.model_refresh_button = QPushButton("刷新模型目录")
+        self.model_refresh_button = QPushButton("检查本地模型")
         self.model_refresh_button.clicked.connect(
             lambda: self._start_model_management("refresh")
         )
@@ -354,7 +354,7 @@ class MainWindow(QMainWindow):
         model_actions.addWidget(self.model_refresh_button)
         model_actions.addWidget(self.model_install_button)
         model_layout.addLayout(model_actions)
-        self.model_catalog_status = QLabel("点击“刷新模型目录”查看可下载语言模型。下载失败时会显示具体错误原因。")
+        self.model_catalog_status = QLabel("点击“检查本地模型”查看安装状态。模型包发布后即可下载；当前尚未发布的模型会明确标注。")
         self.model_catalog_status.setWordWrap(True)
         self.model_catalog_status.setObjectName("muted")
         model_layout.addWidget(self.model_catalog_status)
@@ -374,7 +374,7 @@ class MainWindow(QMainWindow):
         self.model_refresh_button.setEnabled(False)
         self.model_install_button.setEnabled(False)
         self.model_catalog_status.setText(
-            "正在刷新模型目录…" if action == "refresh" else "正在下载并安装模型…"
+            "正在检查本地模型…" if action == "refresh" else "正在下载并安装模型…"
         )
         thread = QThread(self)
         worker = ModelManagementWorker(action, source, target)
