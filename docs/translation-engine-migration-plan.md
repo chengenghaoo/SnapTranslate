@@ -57,8 +57,6 @@ provider behind the same engine contract.
   path has equivalent coverage and acceptance evidence.
 - Remove Argos and Bergamot optional dependencies and stale setup instructions
   only after no application path or supported test requires them.
-- Keep historical migration notes concise; do not leave obsolete Bergamot
-  instructions presented as current setup guidance.
 
 ## Standard translation packages: OPUS-MT + CTranslate2
 
@@ -99,20 +97,29 @@ translation contract through its own adapter.
 
 ## Provider-neutral contracts
 
-The first implementation should define small, testable contracts:
+The shared interface is defined in
+`src/snaptranslate/core/translation/engine.py`:
 
 - `TranslationEngine.translate(text, source, target) -> str`
 - `TranslationEngine.available_directions() -> set[(source, target)]`
+
+Language detection is shared in `language.py`. The Argos provider remains
+available and continues to power the existing UI during migration. The new
+CTranslate2 provider is isolated and loads only complete local direction
+packages; it does not download models, contact a network service, or pivot
+through another language.
+
+The model-manager contract to be implemented in Stage 3 remains:
+
 - `TranslationModelManager.list_models()`
 - `TranslationModelManager.install(model_id, progress_callback, cancel_token)`
 - `TranslationModelManager.remove(model_id)`
 - `TranslationModelManager.installed_models()`
 
 The engine must reject missing direct directions with an actionable error. Empty
-input and same-language input should return without loading a model. Model
-loading should be lazy and cached per installed direction. Provider-specific
-exceptions should be translated into stable user-facing errors at the adapter
-boundary.
+input and same-language input return without loading a model. Model loading is
+lazy and cached per installed direction. Provider-specific exceptions are
+translated into stable user-facing errors at the adapter boundary.
 
 ## Settings and user experience
 
@@ -204,4 +211,4 @@ boundary.
   exact source revision before redistribution.
 - No silent English pivot, cloud translation fallback, automatic model download,
   or requirement for an NVIDIA GPU.
-- This plan does not change OCR or the UI design.
+- This plan does not change OCR or the UI.
