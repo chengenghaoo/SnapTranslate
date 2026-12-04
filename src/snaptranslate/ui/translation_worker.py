@@ -81,7 +81,7 @@ class TextTranslationWorker(QObject):
 
 
 class ModelManagementWorker(QObject):
-    """Refresh the optional model catalog or install one selected direction."""
+    """Inspect and install the application's pinned CTranslate2 model packages."""
 
     progress = Signal(str)
     catalog_ready = Signal(object)
@@ -95,33 +95,63 @@ class ModelManagementWorker(QObject):
 
     @Slot()
     def run(self) -> None:
-        from snaptranslate.core.translation.argos_package_manager import (
-            ArgosPackageManager,
-            SUPPORTED_DIRECTIONS,
+        import json
+
+        from PySide6.QtCore import QStandardPaths
+
+        from snaptranslate.core.translation.translation_model_manager import (
+            TranslationModelManager,
         )
 
-        manager = ArgosPackageManager()
         try:
-            self.progress.emit("正在连接模型目录…")
-            manager.refresh_catalog()
+            app_data = Path(
+                QStandardPaths.writableLocation(
+                    QStandardPaths.StandardLocation.AppLocalDataLocation
+                )
+            )
+            model_root = app_data / "models" / "translation"
+            catalog_path = Path(__file__).resolve().parents[3] / "models" / "translation_catalog.json"
+            manager = TranslationModelManager(model_root, catalog_path)
+            specs = manager.list_models()
+
             if self.action == "install":
-                self.progress.emit("正在准备下载所选语言模型…")
-                manager.install_direction(
-                    self.source,
-                    self.target,
-                    on_status=self.progress.emit,
+                selected = next(
+                    (
+                        spec for spec in specs
+                        if spec.source == self.source and spec.target == self.target
+                    ),
+                    None,
                 )
-            installed = manager.installed_directions()
-            available = manager.available_directions()
+                if selected is None:
+                    raise ValueError(
+                        f"模型目录中没有 {self.source} → {self.target} 的模型。"
+                    )
+
+                def report_progress(downloaded: int, total: int) -> None:
+                    if total > 0:
+                        percent = min(100, int(downloaded * 100 / total))
+                        self.progress.emit(
+                            f"正在下载 {selected.label}：{percent}% "
+                            f"({downloaded // (1024 * 1024)} / {total // (1024 * 1024)} MiB)"
+                        )
+                    else:
+                        self.progress.emit(
+                            f"正在下载 {selected.label}：{downloaded // (1024 * 1024)} MiB"
+                        )
+
+                self.progress.emit(f"正在准备安装 {selected.label}…")
+                manager.install(selected.model_id, progress_callback=report_progress)
+                self.progress.emit(f"{selected.label} 安装并验证成功。")
+
+            installed_ids = set(manager.installed_models())
             rows = []
-            for direction in SUPPORTED_DIRECTIONS:
-                pair = (direction.source, direction.target)
+            for spec in specs:
                 status = (
-                    "已安装" if pair in installed
-                    else "可下载" if pair in available
-                    else "暂不可用"
+                    "已安装" if spec.model_id in installed_ids
+                    else "可下载" if spec.archive_url and spec.archive_sha256
+                    else "待发布"
                 )
-                rows.append((direction.source, direction.target, direction.label, status))
+                rows.append((spec.source, spec.target, spec.label, status))
             self.catalog_ready.emit(rows)
         except Exception as exc:
             self.failed.emit(str(exc))
