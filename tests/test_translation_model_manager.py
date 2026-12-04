@@ -122,6 +122,28 @@ def test_unpublished_catalog_entry_has_clear_error(tmp_path: Path):
         manager.install("opus-mt-zh-en")
 
 
+def test_import_archive_installs_valid_local_zip(tmp_path: Path):
+    archive = make_archive()
+    manager, _ = make_manager(tmp_path, archive)
+    source = tmp_path / "downloaded-model.zip"
+    source.write_bytes(archive)
+
+    assert manager.import_archive("opus-mt-zh-en", source) is True
+    assert manager.installed_models() == ["opus-mt-zh-en"]
+    assert (tmp_path / "models" / "zh-en" / "model" / "config.json").is_file()
+
+
+def test_import_archive_rejects_wrong_model_metadata(tmp_path: Path):
+    archive = make_archive(model_id="opus-mt-en-zh", source="en", target="zh")
+    manager, _ = make_manager(tmp_path, make_archive())
+    source = tmp_path / "wrong-model.zip"
+    source.write_bytes(archive)
+
+    with pytest.raises(ValueError, match="不完整|不匹配"):
+        manager.import_archive("opus-mt-zh-en", source)
+    assert not (tmp_path / "models" / "zh-en").exists()
+
+
 def test_remove_only_removes_validated_package(tmp_path: Path):
     manager, _ = make_manager(tmp_path, make_archive())
     assert manager.install("opus-mt-zh-en")
