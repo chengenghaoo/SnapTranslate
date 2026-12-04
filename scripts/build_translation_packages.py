@@ -13,8 +13,11 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ASSETS = ("config.json", "generation_config.json", "pytorch_model.bin",
-          "source.spm", "target.spm", "tokenizer_config.json", "vocab.json")
+REQUIRED_ASSETS = (
+    "config.json", "pytorch_model.bin", "source.spm", "target.spm",
+    "tokenizer_config.json", "vocab.json",
+)
+OPTIONAL_ASSETS = ("generation_config.json",)
 LICENSE_URLS = {
     "CC-BY-4.0": "https://creativecommons.org/licenses/by/4.0/legalcode.txt",
     "Apache-2.0": "https://www.apache.org/licenses/LICENSE-2.0.txt",
@@ -80,13 +83,16 @@ def main() -> int:
     print(f"准备固定版本模型：{args.model_id}@{args.revision}", flush=True)
     snapshot = Path(snapshot_download(
         repo_id=args.model_id, revision=args.revision,
-        allow_patterns=[*ASSETS, "README.md"], local_files_only=args.local_files_only,
+        allow_patterns=[*REQUIRED_ASSETS, *OPTIONAL_ASSETS, "README.md"],
+        local_files_only=args.local_files_only,
     ))
-    missing = [name for name in ASSETS if not (snapshot / name).is_file()]
+    missing = [name for name in REQUIRED_ASSETS if not (snapshot / name).is_file()]
     if missing:
-        raise RuntimeError("上游模型缺少文件：" + ", ".join(missing))
-    for name in ASSETS:
-        shutil.copy2(snapshot / name, tokenizer_dir / name)
+        raise RuntimeError("上游模型缺少必需文件：" + ", ".join(missing))
+    for name in (*REQUIRED_ASSETS, *OPTIONAL_ASSETS):
+        source = snapshot / name
+        if source.is_file():
+            shutil.copy2(source, tokenizer_dir / name)
     readme = snapshot / "README.md"
     if readme.is_file():
         shutil.copy2(readme, package / "UPSTREAM_MODEL_CARD.md")
