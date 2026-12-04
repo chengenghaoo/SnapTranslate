@@ -8,12 +8,17 @@ import json
 import shutil
 import subprocess
 import sys
+import urllib.request
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ("config.json", "generation_config.json", "pytorch_model.bin",
           "source.spm", "target.spm", "tokenizer_config.json", "vocab.json")
+LICENSE_URLS = {
+    "CC-BY-4.0": "https://creativecommons.org/licenses/by/4.0/legalcode.txt",
+    "Apache-2.0": "https://www.apache.org/licenses/LICENSE-2.0.txt",
+}
 
 
 def parse_args() -> argparse.Namespace:
@@ -39,10 +44,24 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def download_license(license_id: str, destination: Path) -> None:
+    url = LICENSE_URLS.get(license_id)
+    if url is None:
+        raise ValueError(f"尚未配置许可证文本下载地址：{license_id}")
+    request = urllib.request.Request(url, headers={"User-Agent": "SnapTranslate-model-packager/1.0"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        text = response.read().decode("utf-8")
+    if len(text) < 1000:
+        raise RuntimeError(f"下载到的许可证文本异常：{license_id}")
+    destination.write_text(text.rstrip() + "\n", encoding="utf-8")
+
+
 def main() -> int:
     args = parse_args()
     if len(args.revision) != 40 or any(ch not in "0123456789abcdef" for ch in args.revision):
         raise SystemExit("--revision 必须是 40 位小写十六进制 commit SHA")
+    if args.license not in LICENSE_URLS:
+        raise SystemExit("--license 目前只支持 CC-BY-4.0 或 Apache-2.0")
     try:
         import ctranslate2
         from huggingface_hub import snapshot_download
@@ -61,13 +80,16 @@ def main() -> int:
     print(f"准备固定版本模型：{args.model_id}@{args.revision}", flush=True)
     snapshot = Path(snapshot_download(
         repo_id=args.model_id, revision=args.revision,
-        allow_patterns=list(ASSETS), local_files_only=args.local_files_only,
+        allow_patterns=[*ASSETS, "README.md"], local_files_only=args.local_files_only,
     ))
     missing = [name for name in ASSETS if not (snapshot / name).is_file()]
     if missing:
         raise RuntimeError("上游模型缺少文件：" + ", ".join(missing))
     for name in ASSETS:
         shutil.copy2(snapshot / name, tokenizer_dir / name)
+    readme = snapshot / "README.md"
+    if readme.is_file():
+        shutil.copy2(readme, package / "UPSTREAM_MODEL_CARD.md")
 
     converter = shutil.which("ct2-transformers-converter")
     if converter is None:
@@ -76,10 +98,25 @@ def main() -> int:
                     str(package / "model"), "--quantization", "int8", "--force"], check=True)
 
     model_id = f"opus-mt-{args.source}-{args.target}"
+    download_license(args.license, package / f"LICENSE-{args.license}.txt")
+    notice = (
+        f"SnapTranslate third-party model notice\n\n"
+        f"Model: {args.model_id}\n"
+        f"Upstream revision: {args.revision}\n"
+        f"Upstream project: Helsinki-NLP / OPUS-MT\n"
+        f"Model source: https://huggingface.co/{args.model_id}/tree/{args.revision}\n"
+        f"License: {args.license} ({LICENSE_URLS[args.license]})\n\n"
+        "This package contains a converted and INT8-quantized CTranslate2 version "
+        "of the upstream model. The upstream model card, when supplied, is included "
+        "as UPSTREAM_MODEL_CARD.md. SnapTranslate does not claim ownership of the "
+        "upstream model or its training data.\n"
+    )
+    (package / "NOTICE.txt").write_text(notice, encoding="utf-8")
     metadata = {
         "schema_version": 1, "model_id": model_id, "source": args.source,
         "target": args.target, "label": args.label, "upstream_model": args.model_id,
         "upstream_revision": args.revision, "license": args.license,
+        "license_url": LICENSE_URLS[args.license],
         "source_prefix": args.source_prefix, "runtime": "CTranslate2",
         "runtime_version": ctranslate2.__version__, "compute_type": "int8", "device": "cpu",
     }
