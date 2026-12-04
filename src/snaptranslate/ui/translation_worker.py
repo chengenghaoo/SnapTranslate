@@ -87,15 +87,15 @@ class ModelManagementWorker(QObject):
     catalog_ready = Signal(object)
     failed = Signal(str)
 
-    def __init__(self, action: str, source: str = "", target: str = "") -> None:
+    def __init__(self, action: str, source: str = "", target: str = "", archive_path: Path | None = None) -> None:
         super().__init__()
         self.action = action
         self.source = source
         self.target = target
+        self.archive_path = archive_path
 
     @Slot()
     def run(self) -> None:
-        import json
 
         from PySide6.QtCore import QStandardPaths
 
@@ -139,8 +139,14 @@ class ModelManagementWorker(QObject):
                             f"正在下载 {selected.label}：{downloaded // (1024 * 1024)} MiB"
                         )
 
-                self.progress.emit(f"正在准备安装 {selected.label}…")
-                manager.install(selected.model_id, progress_callback=report_progress)
+                if self.action == "import":
+                    if self.archive_path is None:
+                        raise ValueError("未选择模型 ZIP 文件。")
+                    self.progress.emit(f"正在验证并导入 {selected.label}…")
+                    manager.import_archive(selected.model_id, self.archive_path)
+                else:
+                    self.progress.emit(f"正在准备安装 {selected.label}…")
+                    manager.install(selected.model_id, progress_callback=report_progress)
                 self.progress.emit(f"{selected.label} 安装并验证成功。")
 
             installed_ids = set(manager.installed_models())
