@@ -34,3 +34,19 @@ def test_model_smoke_cli_has_interrupt_and_hard_exit_handling():
     assert "signal.signal(signal.SIGINT, force_interrupt)" in script
     assert "os._exit(130)" in script
     assert "os._exit(exit_code)" in script
+
+
+
+def test_model_smoke_cli_accepts_direction_and_custom_text():
+    script = (
+        Path(__file__).resolve().parents[1]
+        / "scripts"
+        / "bergamot_model_smoke.py"
+    ).read_text(encoding="utf-8")
+
+    assert 'parser.add_argument("--source", default=DEFAULT_SOURCE' in script
+    assert 'parser.add_argument("--target", default=DEFAULT_TARGET' in script
+    assert 'parser.add_argument(\n        "--text"' in script
+    assert '("en", "zh"): "Hello, welcome to SnapTranslate.' in script
+    assert "direction = (source, target)" in script
+    assert "build_html(file_map, precision, source, target, sample_text)" in script
