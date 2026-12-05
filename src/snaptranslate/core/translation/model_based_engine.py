@@ -6,7 +6,7 @@ from pathlib import Path
 
 from snaptranslate.core.translation.ctranslate2_engine import CTranslate2TranslationEngine
 from snaptranslate.core.translation.engine import TranslationDirection
-from snaptranslate.core.translation.language import SUPPORTED_LANGUAGES
+from snaptranslate.core.translation.language import M2M100_LANGUAGE_NAMES
 from snaptranslate.core.translation.m2m100_engine import M2M100TranslationEngine
 from snaptranslate.core.translation.translation_model_manager import TranslationModelManager
 
@@ -72,5 +72,5 @@ class ModelBasedTranslationEngine:
             return set()
         spec = self._specs[self._selected_model_id]
         if spec.runtime == "ctranslate2-m2m100":
-            return {(source, target) for source in SUPPORTED_LANGUAGES for target in SUPPORTED_LANGUAGES if source != target}
+            return {(source, target) for source in M2M100_LANGUAGE_NAMES for target in M2M100_LANGUAGE_NAMES if source != target}
         return self._active_engine().available_directions()
