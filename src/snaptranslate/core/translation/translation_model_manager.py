@@ -154,8 +154,45 @@ class TranslationModelManager:
                 and (tokenizer / "tokenizer_config.json").is_file()
                 and (tokenizer / "vocab.json").is_file()
                 and (tokenizer / "sentencepiece.bpe.model").is_file()
+                and TranslationModelManager._verify_package_manifest(path)
             )
         return False
+
+    @staticmethod
+    def _verify_package_manifest(path: Path) -> bool:
+        manifest_path = path / "files.sha256.json"
+        if not manifest_path.is_file():
+            return False
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return False
+        if not isinstance(manifest, dict) or not manifest:
+            return False
+        actual_files = {
+            item.relative_to(path).as_posix()
+            for item in path.rglob("*")
+            if item.is_file() and item != manifest_path
+        }
+        if set(manifest) != actual_files:
+            return False
+        for relative, expected in manifest.items():
+            relative_path = PurePosixPath(str(relative))
+            if relative_path.is_absolute() or any(part in ("", ".", "..") for part in relative_path.parts):
+                return False
+            if not re.fullmatch(r"[0-9a-f]{64}", str(expected)):
+                return False
+            file_path = path.joinpath(*relative_path.parts)
+            digest = hashlib.sha256()
+            try:
+                with file_path.open("rb") as stream:
+                    for chunk in iter(lambda: stream.read(_CHUNK_SIZE), b""):
+                        digest.update(chunk)
+            except OSError:
+                return False
+            if digest.hexdigest() != expected:
+                return False
+        return True
 
     def installed_models(self) -> list[str]:
         return [
