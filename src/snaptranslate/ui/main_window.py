@@ -56,7 +56,9 @@ class MainWindow(QMainWindow):
             self.translation_catalog_path,
             str(self.settings.value("translation/model_id", "m2m100-418m-int8")),
         )
-        self._downloadable_model_ids: set[str] = set()\n        self._installed_model_ids: set[str] = set()\n        self._protected_model_ids: set[str] = set()
+        self._downloadable_model_ids: set[str] = set()
+        self._installed_model_ids: set[str] = set()
+        self._protected_model_ids: set[str] = set()
         self._overlay: ScreenshotOverlay | None = None
         self._hotkey: GlobalHotkey | None = None
         self._worker_thread: QThread | None = None
