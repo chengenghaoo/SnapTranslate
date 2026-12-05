@@ -38,6 +38,18 @@
       "archive_url": null,
       "archive_sha256": null,
       "archive_size": null
+    },
+    {
+      "model_id": "m2m100-1-2b-int8",
+      "label": "M2M100 1.2B INT8（可选高精度）",
+      "upstream_model": "facebook/m2m100_1.2B",
+      "upstream_revision": "7b36184180524c1a1bbfa37f120a608046250b98",
+      "license": "MIT",
+      "runtime": "ctranslate2-m2m100",
+      "is_default": false,
+      "archive_url": null,
+      "archive_sha256": null,
+      "archive_size": null
     }
   ]
 }
