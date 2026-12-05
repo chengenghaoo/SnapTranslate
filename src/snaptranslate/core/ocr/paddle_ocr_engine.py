@@ -132,6 +132,10 @@ class PaddleOCREngine:
             progress_callback(f"OCR 模型已就绪（初始化 {elapsed:.1f} 秒），正在识别文字…")
         return self._pipeline
 
+    def initialize(self, progress_callback: Callable[[str], None] | None = None) -> None:
+        """Load OCR models without running inference; safe to call repeatedly."""
+        self._load(progress_callback)
+
     def recognize(
         self,
         image_path: str | Path,
