@@ -110,21 +110,17 @@ def main() -> int:
     block_network()
 
     import ctranslate2
-    from transformers import M2M100Tokenizer
-
     from snaptranslate.core.translation.m2m100_engine import M2M100TranslationEngine
 
-    started = time.perf_counter()
-    tokenizer = M2M100Tokenizer.from_pretrained(
-        str(package_dir / "tokenizer"),
-        local_files_only=True,
-    )
-    translator = ctranslate2.Translator(
-        str(package_dir / "model"),
-        device="cpu",
-        compute_type="int8",
+    # Exercise the same application adapter used by the desktop app. Force its
+    # lazy load once, then reuse that single in-memory model for all test cases.
+    engine = M2M100TranslationEngine(
+        package_dir,
         intra_threads=max(1, args.threads),
+        beam_size=max(1, args.beam_size),
     )
+    started = time.perf_counter()
+    engine._load()
     load_seconds = time.perf_counter() - started
     print(
         f"[PASS] package integrity: {checked_files} files | "
@@ -132,13 +128,6 @@ def main() -> int:
         flush=True,
     )
     print(f"[PASS] tokenizer + model load: {load_seconds:.2f}s", flush=True)
-
-    # Exercise the same application adapter used by the desktop app.
-    engine = M2M100TranslationEngine(
-        package_dir,
-        intra_threads=max(1, args.threads),
-        beam_size=max(1, args.beam_size),
-    )
     for source, target, text in SMOKE_CASES:
         started = time.perf_counter()
         translated = engine.translate(text, source, target)
