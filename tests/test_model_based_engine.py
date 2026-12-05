@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -39,6 +40,11 @@ def make_package(root: Path) -> None:
         "compute_type": "int8",
         "device": "cpu",
     }), encoding="utf-8")
+    manifest = {
+        item.relative_to(package).as_posix(): hashlib.sha256(item.read_bytes()).hexdigest()
+        for item in package.rglob("*") if item.is_file()
+    }
+    (package / "files.sha256.json").write_text(json.dumps(manifest), encoding="utf-8")
 
 
 def test_default_multilingual_model_is_selected_and_routes_to_m2m100(tmp_path, monkeypatch):
