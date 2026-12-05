@@ -51,7 +51,7 @@ class MainWindow(QMainWindow):
         ))
         self.translation_model_root = app_data / "models" / "translation"
         self.translation_engine = CTranslate2TranslationEngine(self.translation_model_root)
-        self._downloadable_directions: set[tuple[str, str]] = set()
+        self._downloadable_model_ids: set[str] = set()\n        self._installed_model_ids: set[str] = set()\n        self._protected_model_ids: set[str] = set()
         self._overlay: ScreenshotOverlay | None = None
         self._hotkey: GlobalHotkey | None = None
         self._worker_thread: QThread | None = None
@@ -368,8 +368,8 @@ class MainWindow(QMainWindow):
         return page
 
     def _choose_model_archive(self) -> None:
-        selected = str(self.model_direction_combo.currentData() or "")
-        if "|" not in selected:
+        model_id = str(self.model_direction_combo.currentData() or "")
+        if not model_id:
             return
         archive, _ = QFileDialog.getOpenFileName(
             self, "选择 SnapTranslate 模型 ZIP", "", "模型压缩包 (*.zip)"
@@ -377,27 +377,43 @@ class MainWindow(QMainWindow):
         if archive:
             self._start_model_management("import", Path(archive))
 
+    def _remove_selected_model(self) -> None:
+        model_id = str(self.model_direction_combo.currentData() or "")
+        if not model_id or model_id in self._protected_model_ids:
+            return
+        label = self.model_direction_combo.currentText()
+        answer = QMessageBox.question(
+            self,
+            "确认卸载模型",
+            f"确定卸载 {label}？\n卸载后需要重新导入或下载才能使用。",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer == QMessageBox.StandardButton.Yes:
+            self._start_model_management("remove")
+
     def _start_model_management(
         self, action: str, archive_path: Path | None = None
     ) -> None:
         if self._model_thread is not None and self._model_thread.isRunning():
             return
-        source = target = ""
-        if action in ("install", "import"):
-            selected = str(self.model_direction_combo.currentData() or "")
-            if "|" not in selected:
+        model_id = ""
+        if action in ("install", "import", "remove"):
+            model_id = str(self.model_direction_combo.currentData() or "")
+            if not model_id:
                 return
-            source, target = selected.split("|", 1)
         self.model_refresh_button.setEnabled(False)
         self.model_install_button.setEnabled(False)
         self.model_import_button.setEnabled(False)
+        self.model_remove_button.setEnabled(False)
         self.model_catalog_status.setText(
             "正在检查本地模型…" if action == "refresh"
             else "正在验证并导入模型 ZIP…" if action == "import"
+            else "正在卸载模型…" if action == "remove"
             else "正在下载并安装模型…"
         )
         thread = QThread(self)
-        worker = ModelManagementWorker(action, source, target, archive_path)
+        worker = ModelManagementWorker(action, model_id, archive_path)
         worker.moveToThread(thread)
         thread.started.connect(worker.run)
         worker.progress.connect(self.model_catalog_status.setText)
@@ -416,37 +432,49 @@ class MainWindow(QMainWindow):
         installed = []
         downloadable = []
         unpublished = []
-        self._downloadable_directions.clear()
+        self._downloadable_model_ids.clear()
+        self._installed_model_ids.clear()
+        self._protected_model_ids.clear()
+        previous_id = str(self.model_direction_combo.currentData() or "")
         self.model_direction_combo.blockSignals(True)
         self.model_direction_combo.clear()
-        for source, target, label, status in rows:
-            self.model_direction_combo.addItem(
-                f"{label}（{status}）", f"{source}|{target}"
-            )
+        for model_id, label, status, is_default, _runtime in rows:
+            display_label = f"{label}（{status}）"
+            if is_default:
+                display_label += " · 不可卸载"
+                self._protected_model_ids.add(model_id)
+            self.model_direction_combo.addItem(display_label, model_id)
             if status == "已安装":
                 installed.append(label)
+                self._installed_model_ids.add(model_id)
             elif status == "可下载":
                 downloadable.append(label)
-                self._downloadable_directions.add((source, target))
+                self._downloadable_model_ids.add(model_id)
             else:
                 unpublished.append(label)
+        restore_index = self.model_direction_combo.findData(previous_id)
+        if restore_index >= 0:
+            self.model_direction_combo.setCurrentIndex(restore_index)
         self.model_direction_combo.blockSignals(False)
         self._update_model_install_button()
         summary = (
             "已安装：" + ("、".join(installed) if installed else "暂无")
             + "\n可下载：" + ("、".join(downloadable) if downloadable else "暂无")
-            + "\n尚未发布：" + ("、".join(unpublished) if unpublished else "暂无")
+            + "\n待发布/可通过 ZIP 导入：" + ("、".join(unpublished) if unpublished else "暂无")
         )
         self.model_catalog_status.setText(summary)
         self._refresh_translation_status()
 
     def _update_model_install_button(self, *_args) -> None:
-        selected = str(self.model_direction_combo.currentData() or "")
-        pair = tuple(selected.split("|", 1)) if "|" in selected else ()
+        model_id = str(self.model_direction_combo.currentData() or "")
+        is_installed = model_id in self._installed_model_ids
         self.model_install_button.setEnabled(
-            len(pair) == 2 and pair in self._downloadable_directions
+            model_id in self._downloadable_model_ids and not is_installed
         )
-        self.model_import_button.setEnabled(len(pair) == 2)
+        self.model_import_button.setEnabled(bool(model_id) and not is_installed)
+        self.model_remove_button.setEnabled(
+            is_installed and model_id not in self._protected_model_ids
+        )
 
     def _on_model_management_failed(self, message: str) -> None:
         self.model_catalog_status.setText(f"模型操作失败：{message}")
