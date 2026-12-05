@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -45,6 +46,11 @@ def create_m2m100_package(root: Path, *, runtime="CTranslate2") -> Path:
     (package / "package.json").write_text(
         json.dumps(metadata), encoding="utf-8"
     )
+    manifest = {
+        item.relative_to(package).as_posix(): hashlib.sha256(item.read_bytes()).hexdigest()
+        for item in package.rglob("*") if item.is_file()
+    }
+    (package / "files.sha256.json").write_text(json.dumps(manifest), encoding="utf-8")
     return package
 
 
@@ -109,3 +115,11 @@ def test_default_model_cannot_be_removed(tmp_path: Path):
     with pytest.raises(RuntimeError, match="默认基础模型"):
         manager.remove("m2m100-1-2b-int8")
     assert manager.installed_models() == ["m2m100-1-2b-int8"]
+
+
+def test_m2m100_package_rejects_modified_file_manifest(tmp_path: Path):
+    manager = make_manager(tmp_path)
+    package = create_m2m100_package(tmp_path / "models")
+    (package / "model" / "model.bin").write_bytes(b"modified")
+
+    assert manager.installed_models() == []
