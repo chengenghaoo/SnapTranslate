@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from snaptranslate.core.translation.model_based_engine import ModelBasedTranslationEngine
+from snaptranslate.core.translation.language import M2M100_LANGUAGE_NAMES
 
 
 def write_catalog(path: Path) -> None:
@@ -77,3 +78,8 @@ def test_model_cannot_be_selected_before_installation(tmp_path):
         assert "尚未安装" in str(exc)
     else:
         raise AssertionError("uninstalled model should not become active")
+
+
+def test_m2m100_language_catalog_contains_100_unique_codes():
+    assert len(M2M100_LANGUAGE_NAMES) == 100
+    assert len(set(M2M100_LANGUAGE_NAMES)) == 100
