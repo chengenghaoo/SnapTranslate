@@ -688,9 +688,9 @@ class MainWindow(QMainWindow):
             self._active_text_status.setText(f"翻译失败：{message}")
 
     def _on_screenshot_translation_finished(self, text: str) -> None:
-        self.translation_hint.setText(
-            "翻译完成" if text else "没有识别到可翻译文字"
-        )
+        message = "翻译完成" if text else "没有识别到可翻译文字"
+        self.translation_hint.setText(message)
+        self.workflow_status.setText(message)
 
     def _on_screenshot_progress(self, message: str) -> None:
         self.workflow_status.setText(message)
