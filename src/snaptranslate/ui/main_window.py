@@ -452,7 +452,10 @@ class MainWindow(QMainWindow):
         self._downloadable_model_ids.clear()
         self._installed_model_ids.clear()
         self._protected_model_ids.clear()
-        previous_id = str(self.model_direction_combo.currentData() or "")
+        previous_id = str(
+            self.model_direction_combo.currentData()
+            or self.translation_engine.selected_model_id
+        )
         self.model_direction_combo.blockSignals(True)
         self.model_direction_combo.clear()
         for model_id, label, status, is_default, _runtime in rows:
