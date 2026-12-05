@@ -422,6 +422,7 @@ class MainWindow(QMainWindow):
         self.model_install_button.setEnabled(False)
         self.model_import_button.setEnabled(False)
         self.model_remove_button.setEnabled(False)
+        self.model_activate_button.setEnabled(False)
         self.model_catalog_status.setText(
             "正在检查本地模型…" if action == "refresh"
             else "正在验证并导入模型 ZIP…" if action == "import"
@@ -488,9 +489,27 @@ class MainWindow(QMainWindow):
             model_id in self._downloadable_model_ids and not is_installed
         )
         self.model_import_button.setEnabled(bool(model_id) and not is_installed)
+        self.model_activate_button.setEnabled(
+            is_installed and model_id != self.translation_engine.selected_model_id
+        )
         self.model_remove_button.setEnabled(
             is_installed and model_id not in self._protected_model_ids
         )
+
+    def _activate_selected_model(self) -> None:
+        model_id = str(self.model_direction_combo.currentData() or "")
+        if not model_id or model_id not in self._installed_model_ids:
+            return
+        try:
+            self.translation_engine.set_model_id(model_id)
+        except (RuntimeError, ValueError) as exc:
+            QMessageBox.warning(self, "切换模型失败", str(exc))
+            return
+        self.settings.setValue("translation/model_id", model_id)
+        self.settings.sync()
+        self._refresh_translation_status()
+        self._update_model_install_button()
+        self.statusBar().showMessage("已切换当前翻译模型", 4000)
 
     def _on_model_management_failed(self, message: str) -> None:
         self.model_catalog_status.setText(f"模型操作失败：{message}")
