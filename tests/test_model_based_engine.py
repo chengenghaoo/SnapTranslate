@@ -83,3 +83,13 @@ def test_model_cannot_be_selected_before_installation(tmp_path):
 def test_m2m100_language_catalog_contains_100_unique_codes():
     assert len(M2M100_LANGUAGE_NAMES) == 100
     assert len(set(M2M100_LANGUAGE_NAMES)) == 100
+
+
+def test_installed_m2m100_exposes_9900_direct_directions(tmp_path):
+    catalog = tmp_path / "catalog.json"
+    model_root = tmp_path / "models"
+    write_catalog(catalog)
+    make_package(model_root)
+    engine = ModelBasedTranslationEngine(model_root, catalog)
+
+    assert len(engine.available_directions()) == 9900
