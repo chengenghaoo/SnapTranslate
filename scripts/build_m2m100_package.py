@@ -28,7 +28,8 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Convert a pinned M2M100 checkpoint to a verified CPU INT8 package."
     )
-    parser.add_argument("--model-id", default="facebook/m2m100_1.2B")
+    parser.add_argument("--model-id", default="facebook/m2m100_418M")
+    parser.add_argument("--package-id", default=None)
     parser.add_argument(
         "--revision",
         required=True,
@@ -37,7 +38,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--output",
         type=Path,
-        default=ROOT / "artifacts" / "m2m100-1.2b-int8",
+        default=None,
     )
     parser.add_argument("--local-files-only", action="store_true")
     return parser.parse_args()
@@ -80,7 +81,15 @@ def main() -> int:
         print(exc, file=sys.stderr)
         return 2
 
-    output = args.output.resolve()
+    package_id = args.package_id or (
+        "m2m100-418m-int8" if args.model_id.endswith("_418M")
+        else "m2m100-1-2b-int8"
+    )
+    package_label = (
+        "M2M100 418M INT8" if args.model_id.endswith("_418M")
+        else "M2M100 1.2B INT8"
+    )
+    output = (args.output or (ROOT / "artifacts" / package_id)).resolve()
     if output.exists():
         shutil.rmtree(output)
     model_dir = output / "model"
@@ -152,8 +161,8 @@ def main() -> int:
 
     metadata = {
         "schema_version": 1,
-        "model_id": "m2m100-1-2b-int8",
-        "label": "M2M100 1.2B INT8",
+        "model_id": package_id,
+        "label": package_label,
         "upstream_model": args.model_id,
         "upstream_revision": args.revision,
         "runtime": "CTranslate2",
