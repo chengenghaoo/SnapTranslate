@@ -85,6 +85,75 @@ FOCUSED_TEST_CASES = (
 )
 
 
+# Broad language-coverage smoke test: 40 non-English languages, each tested
+# in both directions against English (80 cases total). These short, common
+# phrases check language routing and basic output quality; they are not a
+# substitute for a human-reviewed translation benchmark.
+LANGUAGE_PHRASES = (
+    ("af", "Hallo, dankie vir jou hulp."),
+    ("am", "ሰላም፣ ስለ እርዳታዎ አመሰግናለሁ።"),
+    ("ar", "مرحبًا، شكرًا على مساعدتك."),
+    ("bg", "Здравейте, благодаря за помощта."),
+    ("bn", "হ্যালো, আপনার সাহায্যের জন্য ধন্যবাদ।"),
+    ("ca", "Hola, gràcies per la teva ajuda."),
+    ("cs", "Dobrý den, děkuji za vaši pomoc."),
+    ("da", "Hej, tak for din hjælp."),
+    ("de", "Hallo, vielen Dank für deine Hilfe."),
+    ("el", "Γεια σας, ευχαριστώ για τη βοήθειά σας."),
+    ("es", "Hola, gracias por tu ayuda."),
+    ("et", "Tere, aitäh abi eest."),
+    ("fa", "سلام، از کمک شما متشکرم."),
+    ("fi", "Hei, kiitos avustasi."),
+    ("fr", "Bonjour, merci pour votre aide."),
+    ("he", "שלום, תודה על העזרה שלך."),
+    ("hi", "नमस्ते, आपकी मदद के लिए धन्यवाद।"),
+    ("hr", "Pozdrav, hvala na pomoći."),
+    ("hu", "Helló, köszönöm a segítségedet."),
+    ("id", "Halo, terima kasih atas bantuan Anda."),
+    ("it", "Ciao, grazie per il tuo aiuto."),
+    ("ja", "こんにちは、ご協力ありがとうございます。"),
+    ("km", "សួស្តី សូមអរគុណចំពោះជំនួយរបស់អ្នក។"),
+    ("ko", "안녕하세요, 도와주셔서 감사합니다."),
+    ("lt", "Sveiki, ačiū už jūsų pagalbą."),
+    ("lv", "Sveiki, paldies par jūsu palīdzību."),
+    ("ms", "Helo, terima kasih atas bantuan anda."),
+    ("nl", "Hallo, bedankt voor je hulp."),
+    ("no", "Hei, takk for hjelpen."),
+    ("pl", "Cześć, dziękuję za pomoc."),
+    ("pt", "Olá, obrigado pela sua ajuda."),
+    ("ro", "Bună, mulțumesc pentru ajutor."),
+    ("ru", "Здравствуйте, спасибо за вашу помощь."),
+    ("sw", "Habari, asante kwa msaada wako."),
+    ("th", "สวัสดี ขอบคุณสำหรับความช่วยเหลือของคุณ"),
+    ("tr", "Merhaba, yardımınız için teşekkür ederim."),
+    ("uk", "Вітаю, дякую за вашу допомогу."),
+    ("ur", "السلام علیکم، آپ کی مدد کا شکریہ۔"),
+    ("vi", "Xin chào, cảm ơn bạn đã giúp đỡ."),
+    ("zh", "你好，感谢你的帮助。"),
+)
+
+WIDE_LANGUAGE_TEST_CASES = tuple(
+    case
+    for language, localized_phrase in LANGUAGE_PHRASES
+    for case in (
+        {
+            "id": f"en-{language}",
+            "source": "en",
+            "target": language,
+            "text": "Hello, thank you for your help.",
+            "reference": localized_phrase,
+        },
+        {
+            "id": f"{language}-en",
+            "source": language,
+            "target": "en",
+            "text": localized_phrase,
+            "reference": "Hello, thank you for your help.",
+        },
+    )
+)
+
+
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
@@ -101,6 +170,11 @@ def parse_args() -> argparse.Namespace:
         "--focus",
         action="store_true",
         help="只运行针对中文↔日文的离线/在线、否定句和指令语气测试（6 条）。",
+    )
+    parser.add_argument(
+        "--wide-languages",
+        action="store_true",
+        help="运行 40 种非英语语言与英语的双向覆盖测试（共 80 条）。",
     )
     parser.add_argument("--output", type=Path, default=None)
     return parser.parse_args()
@@ -209,12 +283,21 @@ def main() -> int:
     )
     warmup_seconds = time.perf_counter() - warmup_started
 
-    selected_cases = FOCUSED_TEST_CASES if args.focus else TEST_CASES
-    output_path = args.output or Path(
-        "artifacts/m2m100-evaluation/m2m100-focused-benchmark.json"
-        if args.focus
-        else "artifacts/m2m100-evaluation/benchmark.json"
-    )
+    if args.focus and args.wide_languages:
+        raise SystemExit("请勿同时使用 --focus 和 --wide-languages")
+    if args.focus:
+        selected_cases = FOCUSED_TEST_CASES
+        test_suite = "focused-zh-ja"
+        default_output = "artifacts/m2m100-evaluation/m2m100-focused-benchmark.json"
+    elif args.wide_languages:
+        selected_cases = WIDE_LANGUAGE_TEST_CASES
+        test_suite = "wide-40-languages"
+        default_output = "artifacts/m2m100-evaluation/m2m100-40-language-benchmark.json"
+    else:
+        selected_cases = TEST_CASES
+        test_suite = "general-18"
+        default_output = "artifacts/m2m100-evaluation/benchmark.json"
+    output_path = args.output or Path(default_output)
     results: list[dict[str, Any]] = []
     for case in selected_cases:
         started = time.perf_counter()
@@ -248,7 +331,10 @@ def main() -> int:
         "device": "cpu",
         "compute_type": "int8",
         "threads": thread_count,
-        "test_suite": "focused-zh-ja" if args.focus else "general-18",
+        "test_suite": test_suite,
+        "language_count": 40 if args.wide_languages else None,
+        "translation_case_count": len(results),
+        "languages": [code for code, _ in LANGUAGE_PHRASES] if args.wide_languages else None,
         "load_seconds": round(load_seconds, 3),
         "warmup_seconds": round(warmup_seconds, 3),
         "working_set_mb_after_tests": windows_working_set_mb(),
