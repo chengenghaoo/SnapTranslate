@@ -120,9 +120,7 @@ class TranslationModelManager:
     def _validate_package(path: Path, spec: TranslationModelSpec) -> bool:
         model = path / "model"
         tokenizer = path / "tokenizer"
-        if not (model / "config.json").is_file():
-            return False
-        if not all((tokenizer / name).is_file() for name in _REQUIRED_TOKENIZER_FILES):
+        if not model.is_dir() or not tokenizer.is_dir():
             return False
         metadata_path = path / "package.json"
         if not metadata_path.is_file():
