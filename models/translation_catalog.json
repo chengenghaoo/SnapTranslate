@@ -26,6 +26,18 @@
       "archive_url": null,
       "archive_sha256": null,
       "archive_size": null
+    },
+    {
+      "model_id": "m2m100-418m-int8",
+      "label": "M2M100 418M INT8（默认基础模型）",
+      "upstream_model": "facebook/m2m100_418M",
+      "upstream_revision": "55c2e61bbf05dfb8d7abccdc3fae6fc8512fd636",
+      "license": "MIT",
+      "runtime": "ctranslate2-m2m100",
+      "is_default": true,
+      "archive_url": null,
+      "archive_sha256": null,
+      "archive_size": null
     }
   ]
 }
