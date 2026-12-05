@@ -37,6 +37,54 @@ TEST_CASES = (
     {"id": "ja-en-03", "source": "ja", "target": "en", "text": "このアプリは画像内の文字を認識して翻訳します。", "reference": "This app recognizes and translates text in images."},
 )
 
+FOCUSED_TEST_CASES = (
+    # Chinese -> Japanese: offline/online distinction, negation, and instructions.
+    {
+        "id": "focus-zh-ja-01",
+        "source": "zh",
+        "target": "ja",
+        "text": "安装离线模型后，即使电脑没有连接互联网，也可以继续使用翻译功能。",
+        "reference": "オフラインモデルをインストールすれば、パソコンがインターネットに接続されていなくても、翻訳機能を引き続き使用できます。",
+    },
+    {
+        "id": "focus-zh-ja-02",
+        "source": "zh",
+        "target": "ja",
+        "text": "这不是在线翻译服务，输入的文本不会发送到外部服务器。",
+        "reference": "これはオンライン翻訳サービスではありません。入力されたテキストは外部サーバーに送信されません。",
+    },
+    {
+        "id": "focus-zh-ja-03",
+        "source": "zh",
+        "target": "ja",
+        "text": "请先保存设置，不要立即关闭软件。",
+        "reference": "先に設定を保存してください。ソフトウェアをすぐに閉じないでください。",
+    },
+    # Japanese -> Chinese: same semantic checks in the reverse direction.
+    {
+        "id": "focus-ja-zh-01",
+        "source": "ja",
+        "target": "zh",
+        "text": "オフラインモデルをインストールすれば、パソコンがインターネットに接続されていなくても、翻訳機能を引き続き使用できます。",
+        "reference": "安装离线模型后，即使电脑没有连接互联网，也可以继续使用翻译功能。",
+    },
+    {
+        "id": "focus-ja-zh-02",
+        "source": "ja",
+        "target": "zh",
+        "text": "これはオンライン翻訳サービスではありません。入力されたテキストは外部サーバーに送信されません。",
+        "reference": "这不是在线翻译服务，输入的文本不会发送到外部服务器。",
+    },
+    {
+        "id": "focus-ja-zh-03",
+        "source": "ja",
+        "target": "zh",
+        "text": "先に設定を保存してください。ソフトウェアをすぐに閉じないでください。",
+        "reference": "请先保存设置，不要立即关闭软件。",
+    },
+)
+
+
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
@@ -49,7 +97,12 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--beam-size", type=int, default=4)
-    parser.add_argument("--output", type=Path, default=Path("artifacts/m2m100-evaluation/benchmark.json"))
+    parser.add_argument(
+        "--focus",
+        action="store_true",
+        help="只运行针对中文↔日文的离线/在线、否定句和指令语气测试（6 条）。",
+    )
+    parser.add_argument("--output", type=Path, default=None)
     return parser.parse_args()
 
 
@@ -156,8 +209,14 @@ def main() -> int:
     )
     warmup_seconds = time.perf_counter() - warmup_started
 
+    selected_cases = FOCUSED_TEST_CASES if args.focus else TEST_CASES
+    output_path = args.output or Path(
+        "artifacts/m2m100-evaluation/m2m100-focused-benchmark.json"
+        if args.focus
+        else "artifacts/m2m100-evaluation/benchmark.json"
+    )
     results: list[dict[str, Any]] = []
-    for case in TEST_CASES:
+    for case in selected_cases:
         started = time.perf_counter()
         output = translate_one(
             translator,
@@ -189,17 +248,18 @@ def main() -> int:
         "device": "cpu",
         "compute_type": "int8",
         "threads": thread_count,
+        "test_suite": "focused-zh-ja" if args.focus else "general-18",
         "load_seconds": round(load_seconds, 3),
         "warmup_seconds": round(warmup_seconds, 3),
         "working_set_mb_after_tests": windows_working_set_mb(),
         "cases": results,
     }
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(
         json.dumps(report, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
-    print(f"\n测试报告：{args.output.resolve()}", flush=True)
+    print(f"\n测试报告：{output_path.resolve()}", flush=True)
     print(
         "当前进程工作集："
         + (
