@@ -716,17 +716,18 @@ class MainWindow(QMainWindow):
                 self._active_text_status.setText("翻译完成")
 
     def _refresh_translation_status(self) -> None:
-        directions = sorted(self.translation_engine.available_directions())
-        if directions:
-            labels = [f"{source} → {target}" for source, target in directions]
-            detail = "CTranslate2 CPU INT8 · 已安装方向：" + "、".join(labels)
+        model_id = self.translation_engine.selected_model_id
+        if self.translation_engine.is_model_installed:
+            detail = f"当前模型：{model_id} · CPU INT8 · 本地离线"
         else:
             detail = (
-                "CTranslate2 CPU INT8 · 尚未安装翻译模型。"
-                "模型安装包发布后，可在下方模型管理中安装。"
+                f"当前模型：{model_id} · 尚未安装。"
+                "请在设置中导入或安装模型包；翻译时不会自动联网下载。"
             )
         self.translation_model_status.setText(f"翻译：{detail}")
         self.text_translation_status.setText(detail)
+        if hasattr(self, "model_active_status"):
+            self.model_active_status.setText(detail)
 
     @staticmethod
     def _copy(editor: QPlainTextEdit) -> None:
