@@ -34,6 +34,7 @@ class TranslationModelSpec:
     archive_size: int | None = None
     source_prefix: str = ""
     runtime: str = "ctranslate2-marian"
+    is_default: bool = False
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "TranslationModelSpec":
@@ -68,6 +69,7 @@ class TranslationModelSpec:
             archive_size=int(size) if size is not None else None,
             source_prefix=str(data.get("source_prefix", "")),
             runtime=runtime,
+            is_default=bool(data.get("is_default", False)),
         )
 
 class TranslationModelManager:
@@ -287,6 +289,8 @@ class TranslationModelManager:
 
     def remove(self, model_id: str) -> bool:
         spec = self._spec(model_id)
+        if spec.is_default:
+            raise RuntimeError(f"{spec.label} 是默认基础模型，不能卸载。")
         target = self._target_dir(spec, self.model_root)
         if not target.exists():
             return False
