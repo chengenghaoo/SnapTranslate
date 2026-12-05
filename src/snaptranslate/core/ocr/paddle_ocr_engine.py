@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import logging
 from pathlib import Path
-from typing import Any
+from time import perf_counter
+from typing import Any, Callable
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,6 +79,9 @@ def parse_paddle_result(result: Any) -> list[OCRTextRegion]:
     return regions
 
 
+logger = logging.getLogger(__name__)
+
+
 class PaddleOCREngine:
     """Lazy-loaded PaddleOCR 3.x engine backed by PaddlePaddle on CPU.
 
@@ -88,9 +93,13 @@ class PaddleOCREngine:
     def __init__(self) -> None:
         self._pipeline: Any | None = None
 
-    def _load(self) -> Any:
+    def _load(self, progress_callback: Callable[[str], None] | None = None) -> Any:
         if self._pipeline is not None:
             return self._pipeline
+
+        started = perf_counter()
+        if progress_callback is not None:
+            progress_callback("正在初始化 OCR 模型（首次加载可能需要一些时间）…")
 
         try:
             from paddleocr import PaddleOCR
@@ -117,17 +126,45 @@ class PaddleOCREngine:
             text_detection_model_name="PP-OCRv5_mobile_det",
             text_recognition_model_name="PP-OCRv5_mobile_rec",
         )
+        elapsed = perf_counter() - started
+        logger.info("PaddleOCR pipeline initialization completed in %.3f seconds", elapsed)
+        if progress_callback is not None:
+            progress_callback(f"OCR 模型已就绪（初始化 {elapsed:.1f} 秒），正在识别文字…")
         return self._pipeline
 
-    def recognize(self, image_path: str | Path) -> list[OCRTextRegion]:
+    def recognize(
+        self,
+        image_path: str | Path,
+        progress_callback: Callable[[str], None] | None = None,
+    ) -> list[OCRTextRegion]:
         """Recognize text in an image file and return text, polygons, and scores."""
         path = Path(image_path).expanduser()
         if not path.is_file():
             raise FileNotFoundError(f"OCR image does not exist: {path}")
 
-        pipeline = self._load()
+        total_started = perf_counter()
+        pipeline = self._load(progress_callback)
+
+        predict_started = perf_counter()
+        if progress_callback is not None:
+            progress_callback("正在检测并识别截图文字…")
         predictions = pipeline.predict(str(path))
+        predict_elapsed = perf_counter() - predict_started
+        logger.info("PaddleOCR image prediction completed in %.3f seconds", predict_elapsed)
+        if progress_callback is not None:
+            progress_callback("OCR 推理完成，正在整理识别结果…")
+
+        parse_started = perf_counter()
         regions: list[OCRTextRegion] = []
         for prediction in predictions:
             regions.extend(parse_paddle_result(prediction))
+        parse_elapsed = perf_counter() - parse_started
+        total_elapsed = perf_counter() - total_started
+        logger.info(
+            "PaddleOCR timing: inference=%.3fs, parse=%.3fs, total=%.3fs, regions=%d",
+            predict_elapsed,
+            parse_elapsed,
+            total_elapsed,
+            len(regions),
+        )
         return regions
