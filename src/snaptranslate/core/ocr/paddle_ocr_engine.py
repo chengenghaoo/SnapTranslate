@@ -156,8 +156,33 @@ class PaddleOCREngine:
 
         parse_started = perf_counter()
         regions: list[OCRTextRegion] = []
-        for prediction in predictions:
-            regions.extend(parse_paddle_result(prediction))
+        prediction_count = 0
+        logger.info(
+            "PaddleOCR result parsing started: container_type=%s",
+            type(predictions).__name__,
+        )
+        prediction_iterator = iter(predictions)
+        while True:
+            logger.info("PaddleOCR waiting for prediction result %d", prediction_count + 1)
+            try:
+                prediction = next(prediction_iterator)
+            except StopIteration:
+                break
+            prediction_count += 1
+            item_started = perf_counter()
+            logger.info(
+                "PaddleOCR parsing prediction %d: type=%s",
+                prediction_count,
+                type(prediction).__name__,
+            )
+            parsed = parse_paddle_result(prediction)
+            regions.extend(parsed)
+            logger.info(
+                "PaddleOCR prediction %d parsed in %.3fs: regions=%d",
+                prediction_count,
+                perf_counter() - item_started,
+                len(parsed),
+            )
         parse_elapsed = perf_counter() - parse_started
         total_elapsed = perf_counter() - total_started
         logger.info(
