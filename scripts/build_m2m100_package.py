@@ -152,7 +152,7 @@ def main() -> int:
 
     metadata = {
         "schema_version": 1,
-        "model_id": "m2m100-1.2b-int8",
+        "model_id": "m2m100-1-2b-int8",
         "label": "M2M100 1.2B INT8",
         "upstream_model": args.model_id,
         "upstream_revision": args.revision,
