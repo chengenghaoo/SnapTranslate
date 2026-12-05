@@ -8,6 +8,7 @@ import json
 import shutil
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -185,11 +186,19 @@ def main() -> int:
         cwd=ROOT,
         check=True,
     )
+    archive_path = output.with_suffix(".zip")
+    with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_STORED) as archive:
+        for file_path in sorted(output.rglob("*")):
+            if file_path.is_file():
+                archive.write(file_path, file_path.relative_to(output).as_posix())
+
     print(
         json.dumps(
             {
                 "status": "built_and_verified",
                 "package": str(output),
+                "archive": str(archive_path),
+                "archive_size_bytes": archive_path.stat().st_size,
                 "model_id": metadata["model_id"],
                 "runtime": metadata["runtime"],
                 "runtime_version": metadata["runtime_version"],
