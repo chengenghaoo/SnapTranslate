@@ -11,42 +11,30 @@ from typing import Any
 
 
 TEST_CASES = (
-    {
-        "id": "zh-en",
-        "source": "zh",
-        "target": "en",
-        "text": "请在设置中选择需要安装的翻译语言包。",
-    },
-    {
-        "id": "en-zh",
-        "source": "en",
-        "target": "zh",
-        "text": "Please select the translation language pack you want to install in Settings.",
-    },
-    {
-        "id": "zh-ja",
-        "source": "zh",
-        "target": "ja",
-        "text": "欢迎使用 SnapTranslate，我们正在测试离线多语言翻译。",
-    },
-    {
-        "id": "ja-zh",
-        "source": "ja",
-        "target": "zh",
-        "text": "SnapTranslateへようこそ。オフライン多言語翻訳をテストしています。",
-    },
-    {
-        "id": "en-ja",
-        "source": "en",
-        "target": "ja",
-        "text": "The model is downloaded once and can translate offline.",
-    },
-    {
-        "id": "ja-en",
-        "source": "ja",
-        "target": "en",
-        "text": "このモデルは一度ダウンロードすれば、オフラインで翻訳できます。",
-    },
+    # Chinese -> English
+    {"id": "zh-en-01", "source": "zh", "target": "en", "text": "请在设置中选择需要安装的翻译语言包。", "reference": "Please select the translation language packages you need to install in Settings."},
+    {"id": "zh-en-02", "source": "zh", "target": "en", "text": "截图内容只在本地处理，不会上传到服务器。", "reference": "Screenshot content is processed locally only and is not uploaded to a server."},
+    {"id": "zh-en-03", "source": "zh", "target": "en", "text": "如果下载中断，请重新尝试，已经下载的文件不需要重复下载。", "reference": "If the download is interrupted, try again. Files that have already been downloaded do not need to be downloaded again."},
+    # English -> Chinese
+    {"id": "en-zh-01", "source": "en", "target": "zh", "text": "Please select the translation language pack you want to install in Settings.", "reference": "请在设置中选择你想安装的翻译语言包。"},
+    {"id": "en-zh-02", "source": "en", "target": "zh", "text": "Your translation models are stored on this device.", "reference": "你的翻译模型存储在这台设备上。"},
+    {"id": "en-zh-03", "source": "en", "target": "zh", "text": "Please select a source language before continuing.", "reference": "请先选择源语言，然后继续。"},
+    # Chinese -> Japanese
+    {"id": "zh-ja-01", "source": "zh", "target": "ja", "text": "欢迎使用 SnapTranslate，我们正在测试离线多语言翻译。", "reference": "SnapTranslateへようこそ。オフライン多言語翻訳をテストしています。"},
+    {"id": "zh-ja-02", "source": "zh", "target": "ja", "text": "请先保存设置，然后重新启动软件。", "reference": "設定を保存してから、ソフトウェアを再起動してください。"},
+    {"id": "zh-ja-03", "source": "zh", "target": "ja", "text": "这张图片中的文字无法识别。", "reference": "この画像内の文字を認識できません。"},
+    # Japanese -> Chinese
+    {"id": "ja-zh-01", "source": "ja", "target": "zh", "text": "SnapTranslateへようこそ。オフライン多言語翻訳をテストしています。", "reference": "欢迎使用 SnapTranslate。我们正在测试离线多语言翻译。"},
+    {"id": "ja-zh-02", "source": "ja", "target": "zh", "text": "設定を変更するには、右上のボタンを押してください。", "reference": "要更改设置，请按右上角的按钮。"},
+    {"id": "ja-zh-03", "source": "ja", "target": "zh", "text": "この機能はインターネット接続なしで利用できます。", "reference": "此功能无需连接互联网即可使用。"},
+    # English -> Japanese
+    {"id": "en-ja-01", "source": "en", "target": "ja", "text": "The model is downloaded once and can translate offline.", "reference": "モデルは一度ダウンロードすれば、オフラインで翻訳できます。"},
+    {"id": "en-ja-02", "source": "en", "target": "ja", "text": "Choose only the languages you actually need.", "reference": "必要な言語だけを選択してください。"},
+    {"id": "en-ja-03", "source": "en", "target": "ja", "text": "Your files remain on your computer.", "reference": "ファイルはお使いのコンピューター内に保存されます。"},
+    # Japanese -> English
+    {"id": "ja-en-01", "source": "ja", "target": "en", "text": "このモデルは一度ダウンロードすれば、オフラインで翻訳できます。", "reference": "Once this model is downloaded, it can translate offline."},
+    {"id": "ja-en-02", "source": "ja", "target": "en", "text": "翻訳モデルをインストールすると、オフラインで使用できます。", "reference": "After installing the translation model, you can use it offline."},
+    {"id": "ja-en-03", "source": "ja", "target": "en", "text": "このアプリは画像内の文字を認識して翻訳します。", "reference": "This app recognizes and translates text in images."},
 )
 
 
@@ -189,6 +177,7 @@ def main() -> int:
         print(
             f"[{case['id']}] {elapsed:.3f}s\n"
             f"  原文：{case['text']}\n"
+            f"  参考：{case['reference']}\n"
             f"  译文：{output}",
             flush=True,
         )
