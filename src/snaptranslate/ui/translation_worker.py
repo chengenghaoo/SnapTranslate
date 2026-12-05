@@ -11,6 +11,24 @@ from snaptranslate.core.ocr.paddle_ocr_engine import PaddleOCREngine
 from snaptranslate.core.translation.engine import TranslationEngine
 
 
+class OCRPreloadWorker(QObject):
+    ready = Signal()
+    failed = Signal(str)
+    progress = Signal(str)
+
+    def __init__(self, engine: PaddleOCREngine) -> None:
+        super().__init__()
+        self.engine = engine
+
+    @Slot()
+    def run(self) -> None:
+        try:
+            self.engine.initialize(progress_callback=self.progress.emit)
+            self.ready.emit()
+        except Exception as exc:
+            self.failed.emit(str(exc))
+
+
 class ScreenshotTranslationWorker(QObject):
     ocr_finished = Signal(str)
     translation_finished = Signal(str)
