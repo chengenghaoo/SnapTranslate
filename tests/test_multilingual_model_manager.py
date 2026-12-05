@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from snaptranslate.core.translation.translation_model_manager import (
     TranslationModelManager,
     TranslationModelSpec,
@@ -91,3 +93,19 @@ def test_m2m100_package_can_be_removed_safely(tmp_path: Path):
 
     assert manager.remove("m2m100-1-2b-int8") is True
     assert manager.installed_models() == []
+
+
+def test_default_model_cannot_be_removed(tmp_path: Path):
+    spec = m2m100_spec()
+    spec["is_default"] = True
+    catalog = tmp_path / "catalog.json"
+    catalog.write_text(
+        json.dumps({"schema_version": 1, "models": [spec]}),
+        encoding="utf-8",
+    )
+    manager = TranslationModelManager(tmp_path / "models", catalog)
+    create_m2m100_package(tmp_path / "models")
+
+    with pytest.raises(RuntimeError, match="默认基础模型"):
+        manager.remove("m2m100-1-2b-int8")
+    assert manager.installed_models() == ["m2m100-1-2b-int8"]
