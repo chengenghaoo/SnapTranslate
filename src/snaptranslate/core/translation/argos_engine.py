@@ -6,15 +6,10 @@ from dataclasses import dataclass
 from typing import Any
 
 from snaptranslate.core.translation.engine import TranslationDirection
-from snaptranslate.core.translation.language import detect_source_language
+from snaptranslate.core.translation.language import M2M100_LANGUAGE_NAMES, detect_source_language
 
 
-LANGUAGES = {
-    "自动识别": "auto",
-    "中文": "zh",
-    "English": "en",
-    "日本語": "ja",
-}
+LANGUAGES = {"自动识别": "auto", **{name: code for code, name in M2M100_LANGUAGE_NAMES.items()}}
 
 
 @dataclass(frozen=True, slots=True)
