@@ -76,7 +76,7 @@ def verify_manifest(package_dir: Path) -> int:
         actual = sha256_file(path)
         if actual != expected:
             raise RuntimeError(
-                f"模型包文件校验失败：{relative}（期望 {expected}，实际 {actual}）"
+                f"模型包文件 SHA-256 校验失败：{relative}（期望 {expected}，实际 {actual}）"
             )
         checked += 1
     return checked
