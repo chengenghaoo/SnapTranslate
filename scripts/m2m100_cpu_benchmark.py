@@ -267,6 +267,15 @@ def main() -> int:
     tokenizer = M2M100Tokenizer.from_pretrained(
         str(tokenizer_dir), local_files_only=True
     )
+    missing_language_codes = [
+        code for code, _ in LANGUAGE_PHRASES
+        if code not in tokenizer.lang_code_to_token
+    ]
+    if missing_language_codes:
+        raise SystemExit(
+            "当前 tokenizer 缺少以下语言代码，无法执行 40 语言测试："
+            + ", ".join(missing_language_codes)
+        )
     translator = ctranslate2.Translator(
         str(model_dir),
         device="cpu",
