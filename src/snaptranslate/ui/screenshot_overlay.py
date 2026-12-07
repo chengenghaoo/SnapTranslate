@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QPoint, QRect, Qt, Signal
-from PySide6.QtGui import QColor, QCursor, QFont, QGuiApplication, QPainter, QPen
+from PySide6.QtGui import QBrush, QColor, QCursor, QFont, QGuiApplication, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
 
@@ -57,7 +57,7 @@ class ScreenshotOverlay(QWidget):
             total_width,
             34,
         )
-        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setPen(QPen(Qt.PenStyle.NoPen))
         painter.setBrush(QColor("#1B1F24"))
         painter.drawRoundedRect(bar, 7, 7)
         painter.setPen(QColor("#E6E8EB"))
@@ -82,7 +82,7 @@ class ScreenshotOverlay(QWidget):
         painter.fillRect(rect, Qt.GlobalColor.transparent)
         painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
 
-        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setBrush(QBrush(Qt.BrushStyle.NoBrush))
         painter.setPen(QPen(QColor("#FFFFFF"), 1))
         painter.drawRect(rect.adjusted(0, 0, -1, -1))
         painter.setPen(QPen(QColor("#F26A2E"), 2))
