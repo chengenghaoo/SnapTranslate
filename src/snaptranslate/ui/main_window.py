@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QThread, QSettings, QStandardPaths, Qt, Signal, QTimer
+from PySide6.QtCore import QObject, QThread, QSettings, QStandardPaths, QSize, Qt, Signal, QTimer
 from PySide6.QtGui import QFont, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QProgressBar,
     QSizePolicy,
+    QStyle,
     QStackedLayout,
     QVBoxLayout,
     QWidget,
@@ -132,9 +133,17 @@ class MainWindow(QMainWindow):
         side.addWidget(tagline)
         side.addSpacing(28)
 
-        for index, title in enumerate(("▧   截图翻译", "文A   文本翻译", "◷   历史记录", "⚙   设置")):
+        nav_items = (
+            ("截图翻译", QStyle.StandardPixmap.SP_DesktopIcon),
+            ("文本翻译", QStyle.StandardPixmap.SP_FileDialogDetailedView),
+            ("历史记录", QStyle.StandardPixmap.SP_FileDialogInfoView),
+            ("设置", QStyle.StandardPixmap.SP_FileDialogContentsView),
+        )
+        for index, (title, icon_kind) in enumerate(nav_items):
             button = QPushButton(title)
             button.setObjectName("navButton")
+            button.setIcon(self.style().standardIcon(icon_kind))
+            button.setIconSize(QSize(22, 22))
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.setCheckable(True)
             button.clicked.connect(
@@ -224,7 +233,7 @@ class MainWindow(QMainWindow):
             "截图翻译", "框选屏幕内容，自动识别文字并使用本地模型翻译。"
         ), 1)
         action_group = QHBoxLayout()
-        action_group.setSpacing(9)
+        action_group.setSpacing(10)
         self.capture_button = QPushButton("开始截图")
         self.capture_button.setObjectName("primaryButton")
         self.capture_button.setFixedHeight(40)
@@ -235,10 +244,11 @@ class MainWindow(QMainWindow):
         shortcut_hint = QLabel()
         shortcut_hint.setObjectName("keycap")
         shortcut_hint.setToolTip("截图快捷键，可在设置中修改")
+        shortcut_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        shortcut_hint.setFixedHeight(40)
         self._hotkey_keycaps_widgets: list[QLabel] = [shortcut_hint]
         self._hotkey_keycaps_layout.addWidget(shortcut_hint)
         action_group.addLayout(self._hotkey_keycaps_layout)
-        header.addLayout(action_group)
         layout.addLayout(header)
 
         self.capture_busy = QProgressBar()
@@ -273,7 +283,10 @@ class MainWindow(QMainWindow):
         self.ocr_output.setPlaceholderText("")
         self.ocr_output.setObjectName("editor")
         original_editor, self.capture_empty_label = self._editor_with_empty_state(
-            self.ocr_output, "⌜   ⌝\n\n按快捷键框选屏幕上的文字\n⌞   ⌟"
+            self.ocr_output,
+            "┌────────────────────────────────────┐\n"
+            "│  按快捷键框选屏幕上的文字  │\n"
+            "└────────────────────────────────────┘"
         )
         original_layout.addWidget(original_editor, 1)
         original_footer = QHBoxLayout()
@@ -359,6 +372,13 @@ class MainWindow(QMainWindow):
         self.workflow_status.setObjectName("statusHint")
         workflow.addWidget(self.workflow_status, 1)
         layout.addLayout(workflow)
+
+        capture_actions = QHBoxLayout()
+        capture_actions.setSpacing(10)
+        capture_actions.addLayout(action_group)
+        capture_actions.addStretch()
+        layout.addLayout(capture_actions)
+
         self.capture_source.currentIndexChanged.connect(self._update_capture_swap_state)
         self.capture_target.currentIndexChanged.connect(self._update_capture_swap_state)
         self._render_pipeline_steps()
@@ -412,7 +432,9 @@ class MainWindow(QMainWindow):
             self._hotkey_keycaps_widgets[0].setText(f"快捷键  {shortcut.replace('+', ' + ')}")
         if hasattr(self, "capture_empty_label"):
             self.capture_empty_label.setText(
-                f"⌜   ⌝\n\n按 {shortcut} 框选屏幕上的文字\n⌞   ⌟"
+                f"┌────────────────────────────────────┐\n"
+                f"│  按 {shortcut} 框选屏幕上的文字  │\n"
+                f"└────────────────────────────────────┘"
             )
 
     def _update_capture_swap_state(self, *_args) -> None:
@@ -590,7 +612,10 @@ class MainWindow(QMainWindow):
         self.recent_tasks_empty.setObjectName("emptyState")
         self.recent_tasks_empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.recent_tasks_empty.setWordWrap(True)
-        self.recent_tasks_empty.setMinimumHeight(220)
+        self.recent_tasks_empty.setMinimumHeight(0)
+        self.recent_tasks_empty.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
+        )
         panel_layout.addWidget(self.recent_tasks_empty)
         self.recent_tasks_list = QListWidget()
         self.recent_tasks_list.currentItemChanged.connect(
