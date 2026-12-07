@@ -53,6 +53,10 @@ class M2M100TranslationEngine:
         self._translator = translator
         self._supported_languages = set(tokenizer.lang_code_to_token)
 
+    def initialize(self) -> None:
+        """Load the local tokenizer and CPU INT8 model without translating text."""
+        self._load()
+
     def available_directions(self) -> set[TranslationDirection]:
         self._load()
         return {
