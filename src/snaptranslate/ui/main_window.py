@@ -615,7 +615,7 @@ class MainWindow(QMainWindow):
         self.recent_tasks_empty.setWordWrap(True)
         self.recent_tasks_empty.setMinimumHeight(0)
         self.recent_tasks_empty.setSizePolicy(
-            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
         )
         panel_layout.addWidget(self.recent_tasks_empty)
         self.recent_tasks_list = QListWidget()
