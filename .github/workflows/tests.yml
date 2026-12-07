@@ -2,7 +2,7 @@ name: tests
 
 on:
   push:
-    branches: [main, "feature/**", "cleanup/**"]
+    branches: [main, "feature/**", "cleanup/**", "ui/**"]
   pull_request:
     branches: [main]
 
