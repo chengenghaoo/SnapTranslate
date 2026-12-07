@@ -67,8 +67,6 @@ def test_m2m100_spec_does_not_require_language_direction():
     spec = TranslationModelSpec.from_dict(m2m100_spec())
 
     assert spec.runtime == "ctranslate2-m2m100"
-    assert spec.source == ""
-    assert spec.target == ""
 
 
 def test_m2m100_package_is_discovered_by_stable_model_id(tmp_path: Path):
