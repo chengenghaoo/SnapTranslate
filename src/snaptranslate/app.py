@@ -5,6 +5,7 @@ from __future__ import annotations
 import sys
 
 from PySide6.QtCore import QEasingCurve, QPropertyAnimation, Qt, QTimer
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
@@ -16,6 +17,40 @@ from PySide6.QtWidgets import (
 )
 
 from snaptranslate.ui.main_window import MainWindow
+
+
+class StartupLogo(QWidget):
+    """Minimal animated blue ribbon mark for the startup screen."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setFixedSize(76, 64)
+        self._phase = 0.0
+        self._timer = QTimer(self)
+        self._timer.setInterval(40)
+        self._timer.timeout.connect(self._advance)
+        self._timer.start()
+
+    def _advance(self) -> None:
+        self._phase = (self._phase + 0.035) % 1.0
+        self.update()
+
+    def paintEvent(self, _event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.translate(self.width() / 2, self.height() / 2)
+        painter.rotate((self._phase - 0.5) * 5.0)
+        paths = []
+        for offset in (-10, 0, 10):
+            path = QPainterPath()
+            path.moveTo(-25, offset + 13)
+            path.cubicTo(-8, offset - 25, 8, offset + 25, 25, offset - 13)
+            paths.append(path)
+        for index, path in enumerate(paths):
+            pen = QPen(QColor("#326bd1" if index != 1 else "#6b9cf0"), 5.5)
+            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            painter.setPen(pen)
+            painter.drawPath(path)
 
 
 class StartupSplash(QWidget):
@@ -32,6 +67,7 @@ class StartupSplash(QWidget):
         layout.setContentsMargins(30, 28, 30, 26)
         layout.setSpacing(12)
 
+        logo = StartupLogo()
         brand = QLabel("SnapTranslate")
         brand.setObjectName("splashBrand")
         subtitle = QLabel("OFFLINE TRANSLATION")
@@ -48,6 +84,7 @@ class StartupSplash(QWidget):
         brand.setAlignment(Qt.AlignmentFlag.AlignCenter)
         subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addStretch(1)
+        layout.addWidget(logo, alignment=Qt.AlignmentFlag.AlignHCenter)
         layout.addWidget(brand)
         layout.addWidget(subtitle)
         layout.addStretch(1)
@@ -124,13 +161,15 @@ def main() -> int:
     app.setOrganizationName("SnapTranslate")
 
     splash = StartupSplash()
-    window = MainWindow(auto_startup=False)
-    window.startup_progress.connect(splash.set_status)
     splash.show()
     screen = app.primaryScreen()
     if screen is not None:
         splash.move(screen.availableGeometry().center() - splash.rect().center())
     app.processEvents()
+
+    # Construct the heavier main window only after the splash is already visible.
+    window = MainWindow(auto_startup=False)
+    window.startup_progress.connect(splash.set_status)
     window.begin_startup()
 
     def reveal_main_window() -> None:
