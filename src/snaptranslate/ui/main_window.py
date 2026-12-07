@@ -5,8 +5,8 @@ from __future__ import annotations
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QThread, QSettings, QStandardPaths, Qt, Signal, QTimer
-from PySide6.QtGui import QFont, QKeySequence, QShortcut
+from PySide6.QtCore import QObject, QThread, QSettings, QStandardPaths, QSize, Qt, Signal, QTimer
+from PySide6.QtGui import QColor, QFont, QIcon, QKeySequence, QPainter, QPixmap, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
@@ -133,13 +133,26 @@ class MainWindow(QMainWindow):
         side.addSpacing(28)
 
         nav_items = (
-            "▱   截图翻译",
-            "文A   文本翻译",
-            "◷   历史记录",
-            "☷   设置",
+            ("⌖", "截图翻译"),
+            ("文A", "文本翻译"),
+            ("◷", "历史记录"),
+            ("☷", "设置"),
         )
-        for index, title in enumerate(nav_items):
+        for index, (glyph, title) in enumerate(nav_items):
             button = QPushButton(title)
+            icon_pixmap = QPixmap(28, 28)
+            icon_pixmap.fill(Qt.GlobalColor.transparent)
+            painter = QPainter(icon_pixmap)
+            painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+            painter.setPen(QColor("#E6E8EB"))
+            icon_font = QFont(button.font())
+            icon_font.setPointSize(12 if glyph == "文A" else 21)
+            icon_font.setBold(glyph == "文A")
+            painter.setFont(icon_font)
+            painter.drawText(icon_pixmap.rect(), Qt.AlignmentFlag.AlignCenter, glyph)
+            painter.end()
+            button.setIcon(QIcon(icon_pixmap))
+            button.setIconSize(QSize(28, 28))
             button.setObjectName("navButton")
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.setCheckable(True)
@@ -607,11 +620,11 @@ class MainWindow(QMainWindow):
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
         )
         self.recent_tasks_empty.setWordWrap(True)
-        self.recent_tasks_empty.setFixedHeight(64)
-        panel_layout.addWidget(self.recent_tasks_empty)
+        self.recent_tasks_empty.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
+        )
+        panel_layout.addWidget(self.recent_tasks_empty, 1)
         self.recent_tasks_panel = panel
-        # Keep the empty-state card compact instead of stretching it to the page height.
-        panel.setMaximumHeight(190)
         self.recent_tasks_list = QListWidget()
         self.recent_tasks_list.currentItemChanged.connect(
             self._show_recent_task_detail
@@ -651,7 +664,6 @@ class MainWindow(QMainWindow):
         }
         self._recent_tasks.insert(0, task)
         self.recent_tasks_empty.hide()
-        self.recent_tasks_panel.setMaximumHeight(16777215)
         self.recent_tasks_list.show()
         self.recent_task_detail.show()
         preview = " ".join(original.split())
