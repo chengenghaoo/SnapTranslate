@@ -13,9 +13,13 @@ from snaptranslate.core.translation.translation_model_manager import Translation
 
 
 class FakeResponse:
-    def __init__(self, data: bytes):
+    def __init__(self, data: bytes, *, status=200, headers=None, fail_after=None):
         self.data = io.BytesIO(data)
-        self.headers = {"Content-Length": str(len(data))}
+        self.status = status
+        self.headers = headers or {"Content-Length": str(len(data))}
+        self.fail_after = fail_after
+        self.bytes_read = 0
+
 
     def __enter__(self):
         return self
@@ -24,7 +28,13 @@ class FakeResponse:
         self.data.close()
 
     def read(self, size=-1):
-        return self.data.read(size)
+        if self.fail_after is not None:
+            if self.bytes_read >= self.fail_after:
+                raise ConnectionError("simulated network interruption")
+            size = min(size, self.fail_after - self.bytes_read)
+        chunk = self.data.read(size)
+        self.bytes_read += len(chunk)
+        return chunk
 
 
 def make_archive(model_id="opus-mt-zh-en", source="zh", target="en", revision="a" * 40):
@@ -149,3 +159,89 @@ def test_remove_only_removes_validated_package(tmp_path: Path):
     assert manager.install("opus-mt-zh-en")
     assert manager.remove("opus-mt-zh-en") is True
     assert manager.remove("opus-mt-zh-en") is False
+
+
+def test_download_resumes_partial_file_with_http_range(tmp_path: Path):
+    archive = make_archive()
+    catalog = tmp_path / "catalog.json"
+    write_catalog(catalog, archive)
+    partial_size = max(1, len(archive) // 3)
+    requests = []
+
+    def opener(request, **_kwargs):
+        requests.append(request)
+        if len(requests) == 1:
+            return FakeResponse(archive, fail_after=partial_size)
+        assert request.get_header("Range") == f"bytes={partial_size}-"
+        remaining = archive[partial_size:]
+        return FakeResponse(
+            remaining,
+            status=206,
+            headers={
+                "Content-Length": str(len(remaining)),
+                "Content-Range": f"bytes {partial_size}-{len(archive) - 1}/{len(archive)}",
+            },
+        )
+
+    manager = TranslationModelManager(tmp_path / "models", catalog, opener=opener)
+    with pytest.raises(ConnectionError, match="interruption"):
+        manager.install("opus-mt-zh-en")
+
+    partial = tmp_path / "models" / ".downloads" / "opus-mt-zh-en.zip.part"
+    assert partial.stat().st_size == partial_size
+    assert manager.install("opus-mt-zh-en") is True
+    assert requests[1].get_header("Range") == f"bytes={partial_size}-"
+    assert manager.installed_models() == ["opus-mt-zh-en"]
+    assert not partial.exists()
+
+
+def test_download_restarts_when_server_ignores_range(tmp_path: Path):
+    archive = make_archive()
+    catalog = tmp_path / "catalog.json"
+    write_catalog(catalog, archive)
+    calls = 0
+
+    def opener(request, **_kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return FakeResponse(archive, fail_after=max(1, len(archive) // 4))
+        assert request.get_header("Range") is not None
+        # HTTP 200 means the server ignored Range; downloader must truncate and restart.
+        return FakeResponse(archive, status=200)
+
+    manager = TranslationModelManager(tmp_path / "models", catalog, opener=opener)
+    with pytest.raises(ConnectionError):
+        manager.install("opus-mt-zh-en")
+    assert manager.install("opus-mt-zh-en") is True
+    assert manager.installed_models() == ["opus-mt-zh-en"]
+
+
+def test_download_rejects_wrong_content_range_without_corrupt_append(tmp_path: Path):
+    archive = make_archive()
+    catalog = tmp_path / "catalog.json"
+    write_catalog(catalog, archive)
+    partial_size = max(1, len(archive) // 4)
+    calls = 0
+
+    def opener(request, **_kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return FakeResponse(archive, fail_after=partial_size)
+        return FakeResponse(
+            archive[partial_size:],
+            status=206,
+            headers={
+                "Content-Length": str(len(archive) - partial_size),
+                "Content-Range": f"bytes 0-{len(archive) - partial_size - 1}/{len(archive)}",
+            },
+        )
+
+    manager = TranslationModelManager(tmp_path / "models", catalog, opener=opener)
+    with pytest.raises(ConnectionError):
+        manager.install("opus-mt-zh-en")
+    with pytest.raises(ValueError, match="断点续传范围"):
+        manager.install("opus-mt-zh-en")
+    partial = tmp_path / "models" / ".downloads" / "opus-mt-zh-en.zip.part"
+    assert partial.stat().st_size == partial_size
