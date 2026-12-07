@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QThread, QSettings, QStandardPaths, Qt, Signal
@@ -13,6 +14,8 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QListWidget,
+    QListWidgetItem,
     QMainWindow,
     QMessageBox,
     QPushButton,
@@ -82,6 +85,9 @@ class MainWindow(QMainWindow):
         self._model_worker: ModelManagementWorker | None = None
         self._active_text_output: QPlainTextEdit | None = None
         self._active_text_status: QLabel | None = None
+        self._active_task: dict[str, str] | None = None
+        # Session-only records: deliberately never written to QSettings or disk.
+        self._recent_tasks: list[dict[str, str]] = []
         self._temporary_image: Path | None = None
 
         self.pages = QStackedWidget()
@@ -321,15 +327,80 @@ class MainWindow(QMainWindow):
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setContentsMargins(30, 26, 30, 22)
-        layout.addLayout(self._page_header("历史记录", "本地历史记录功能将在后续阶段接入。"))
+        layout.setSpacing(16)
+        layout.addLayout(self._page_header(
+            "历史记录", "仅显示当前程序运行期间的任务，关闭程序后自动清空。"
+        ))
         panel, panel_layout = self._panel("最近任务")
-        message = QLabel("目前尚未启用历史记录保存。截图和翻译内容暂时只保留在当前窗口。")
-        message.setWordWrap(True)
-        message.setObjectName("muted")
-        panel_layout.addWidget(message)
-        layout.addWidget(panel)
-        layout.addStretch()
+        self.recent_tasks_empty = QLabel("本次会话还没有完成的翻译任务。")
+        self.recent_tasks_empty.setObjectName("muted")
+        self.recent_tasks_empty.setWordWrap(True)
+        panel_layout.addWidget(self.recent_tasks_empty)
+        self.recent_tasks_list = QListWidget()
+        self.recent_tasks_list.currentItemChanged.connect(
+            self._show_recent_task_detail
+        )
+        self.recent_tasks_list.hide()
+        panel_layout.addWidget(self.recent_tasks_list, 1)
+        self.recent_task_detail = QPlainTextEdit()
+        self.recent_task_detail.setReadOnly(True)
+        self.recent_task_detail.setPlaceholderText("选择一条最近任务，查看原文和译文。")
+        self.recent_task_detail.setMinimumHeight(180)
+        panel_layout.addWidget(self.recent_task_detail)
+        layout.addWidget(panel, 1)
         return page
+
+    @staticmethod
+    def _language_name(code: str) -> str:
+        if code == "auto":
+            return "自动识别"
+        return next((name for name, value in LANGUAGES.items() if value == code), code)
+
+    def _record_recent_task(
+        self, task_type: str, source: str, target: str,
+        original: str, translated: str,
+    ) -> None:
+        original = original.strip()
+        translated = translated.strip()
+        if not original or not translated:
+            return
+        task = {
+            "type": task_type,
+            "time": datetime.now().strftime("%H:%M:%S"),
+            "source": self._language_name(source),
+            "target": self._language_name(target),
+            "original": original,
+            "translated": translated,
+        }
+        self._recent_tasks.insert(0, task)
+        self.recent_tasks_empty.hide()
+        self.recent_tasks_list.show()
+        preview = " ".join(original.split())
+        if len(preview) > 56:
+            preview = preview[:56] + "…"
+        item = QListWidgetItem(
+            f"{task_type}  ·  {task['time']}  ·  {task['source']} → {task['target']}\n{preview}"
+        )
+        item.setData(Qt.ItemDataRole.UserRole, task)
+        self.recent_tasks_list.insertItem(0, item)
+        self.recent_tasks_list.setCurrentItem(item)
+
+    def _show_recent_task_detail(
+        self, current: QListWidgetItem | None, _previous: QListWidgetItem | None = None
+    ) -> None:
+        if current is None:
+            self.recent_task_detail.clear()
+            return
+        task = current.data(Qt.ItemDataRole.UserRole)
+        if not isinstance(task, dict):
+            return
+        self.recent_task_detail.setPlainText(
+            f"任务类型：{task['type']}\n"
+            f"时间：{task['time']}\n"
+            f"语言：{task['source']} → {task['target']}\n\n"
+            f"原文\n{task['original']}\n\n"
+            f"译文\n{task['translated']}"
+        )
 
     def _build_settings_page(self) -> QWidget:
         page = QWidget()
@@ -718,6 +789,11 @@ class MainWindow(QMainWindow):
             str(self.capture_source.currentData()),
             str(self.capture_target.currentData()),
         )
+        self._active_task = {
+            "type": "截图翻译",
+            "source": str(self.capture_source.currentData()),
+            "target": str(self.capture_target.currentData()),
+        }
         self.workflow_status.setText("正在启动 OCR…")
         self._connect_worker(thread, worker)
 
@@ -764,6 +840,12 @@ class MainWindow(QMainWindow):
         status.setText("正在本地翻译…")
         self._active_text_output = output
         self._active_text_status = status
+        self._active_task = {
+            "type": "截图重新翻译" if output is self.translation_output else "文本翻译",
+            "source": source,
+            "target": target,
+            "original": text,
+        }
         button.setEnabled(False)
         thread = QThread(self)
         worker = TextTranslationWorker(
@@ -785,7 +867,7 @@ class MainWindow(QMainWindow):
             worker.failed.connect(self._on_screenshot_failed)
             worker.translation_finished.connect(thread.quit)
         else:
-            worker.finished.connect(worker.output.setPlainText)
+            worker.finished.connect(self._on_text_translation_finished)
             worker.failed.connect(self._on_text_translation_failed)
             worker.finished.connect(thread.quit)
         worker.failed.connect(thread.quit)
@@ -803,6 +885,15 @@ class MainWindow(QMainWindow):
             self._active_text_output.setPlainText(text)
         if self._active_text_status is not None:
             self._active_text_status.setText("翻译完成")
+        if self._active_task is not None:
+            self._record_recent_task(
+                self._active_task["type"],
+                self._active_task["source"],
+                self._active_task["target"],
+                self._active_task.get("original", ""),
+                text,
+            )
+        self._active_task = None
 
     def _on_text_translation_failed(self, message: str) -> None:
         if self._active_text_status is not None:
@@ -812,6 +903,15 @@ class MainWindow(QMainWindow):
         message = "翻译完成" if text else "没有识别到可翻译文字"
         self.translation_hint.setText(message)
         self.workflow_status.setText(message)
+        if text and self._active_task is not None:
+            self._record_recent_task(
+                self._active_task["type"],
+                self._active_task["source"],
+                self._active_task["target"],
+                self.ocr_output.toPlainText(),
+                text,
+            )
+        self._active_task = None
 
     def _on_screenshot_progress(self, message: str) -> None:
         self.workflow_status.setText(message)
@@ -861,6 +961,9 @@ class MainWindow(QMainWindow):
         self.pages.setCurrentIndex(index)
         for button_index, button in enumerate(self._nav_buttons):
             button.setChecked(button_index == index)
+        if index == 2 and self.recent_tasks_list.count() == 0:
+            self.recent_tasks_empty.show()
+            self.recent_task_detail.clear()
         if index == 3 and not self._model_catalog_loaded:
             self._start_model_management("refresh")
 
