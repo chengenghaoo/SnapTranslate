@@ -303,6 +303,7 @@ class TranslationModelManager:
                     for chunk in iter(lambda: existing.read(_CHUNK_SIZE), b""):
                         digest.update(chunk)
 
+            exceeded_size = False
             with destination.open(mode) as output:
                 while True:
                     if self._is_cancelled(cancel_token):
@@ -316,10 +317,16 @@ class TranslationModelManager:
                     digest.update(chunk)
                     downloaded += len(chunk)
                     if total and downloaded > total:
-                        destination.unlink(missing_ok=True)
-                        raise ValueError("模型服务器发送的数据超过了声明的文件大小")
+                        exceeded_size = True
+                        break
                     if progress is not None:
                         progress(downloaded, total)
+
+        # On Windows an open file cannot be deleted. Wait until the writer has
+        # exited its context before removing an oversized or corrupt archive.
+        if exceeded_size:
+            destination.unlink(missing_ok=True)
+            raise ValueError("模型服务器发送的数据超过了声明的文件大小")
 
         if total and downloaded < total:
             raise InterruptedError(
