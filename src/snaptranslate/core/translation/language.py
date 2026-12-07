@@ -110,6 +110,8 @@ M2M100_LANGUAGE_NAMES = {
     "zu": "Zulu",
 }
 
+LANGUAGES = {"自动识别": "auto", **{name: code for code, name in M2M100_LANGUAGE_NAMES.items()}}
+
 
 def detect_source_language(text: str) -> str:
     """Detect Chinese, Japanese, or English from the dominant script."""
