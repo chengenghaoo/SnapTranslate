@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "models": [
+    {
+      "model_id": "opus-mt-zh-en",
+      "source": "zh",
+      "target": "en",
+      "label": "中文 → 英文",
+      "upstream_model": "Helsinki-NLP/opus-mt-zh-en",
+      "upstream_revision": "cf109095479db38d6df799875e34039d4938aaa6",
+      "license": "CC-BY-4.0",
+      "source_prefix": "",
+      "archive_url": null,
+      "archive_sha256": null,
+      "archive_size": null
+    },
+    {
+      "model_id": "opus-mt-en-zh",
+      "source": "en",
+      "target": "zh",
+      "label": "英文 → 中文",
+      "upstream_model": "Helsinki-NLP/opus-mt-en-zh",
+      "upstream_revision": "f262679c3e5af05c48745d6dc6c21b3a538cf1b7",
+      "license": "Apache-2.0",
+      "source_prefix": ">>cmn_Hans<<",
+      "archive_url": null,
+      "archive_sha256": null,
+      "archive_size": null
+    },
+    {
+      "model_id": "m2m100-418m-int8",
+      "label": "M2M100 418M INT8（默认基础模型）",
+      "upstream_model": "facebook/m2m100_418M",
+      "upstream_revision": "55c2e61bbf05dfb8d7abccdc3fae6fc8512fd636",
+      "license": "MIT",
+      "runtime": "ctranslate2-m2m100",
+      "is_default": true,
+      "archive_url": null,
+      "archive_sha256": null,
+      "archive_size": null
+    },
+    {
+      "model_id": "m2m100-1-2b-int8",
+      "label": "M2M100 1.2B INT8（可选高精度）",
+      "upstream_model": "facebook/m2m100_1.2B",
+      "upstream_revision": "7b36184180524c1a1bbfa37f120a608046250b98",
+      "license": "MIT",
+      "runtime": "ctranslate2-m2m100",
+      "is_default": false,
+      "archive_url": "https://github.com/chengenghaoo/SnapTranslate/releases/download/m2m100-models-v1/m2m100-1-2b-int8.zip",
+      "archive_sha256": "7107d8b903079a65fceb5e491234a313291083e851a8fba25ea0f70e6c785349",
+      "archive_size": 1258726422
+    }
+  ]
+}

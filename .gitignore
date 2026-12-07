@@ -40,3 +40,6 @@ models/
 *.pdiparams
 *.safetensors
 *.bin
+
+# Generated from the pinned Mozilla artifact during packaging
+/vendor/bergamot/bergamot-translator.wasm

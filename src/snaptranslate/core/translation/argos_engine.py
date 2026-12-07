@@ -3,33 +3,19 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-import re
 from typing import Any
 
+from snaptranslate.core.translation.engine import TranslationDirection
+from snaptranslate.core.translation.language import M2M100_LANGUAGE_NAMES, detect_source_language
 
-LANGUAGES = {
-    "自动识别": "auto",
-    "中文": "zh",
-    "English": "en",
-    "日本語": "ja",
-}
+
+LANGUAGES = {"自动识别": "auto", **{name: code for code, name in M2M100_LANGUAGE_NAMES.items()}}
 
 
 @dataclass(frozen=True, slots=True)
 class TranslationStatus:
     available: bool
     installed_languages: tuple[str, ...]
-
-
-def detect_source_language(text: str) -> str:
-    """Detect the primary language among Chinese, English, and Japanese."""
-    if re.search(r"[\u3040-\u30ff]", text):
-        return "ja"
-    if re.search(r"[\u4e00-\u9fff]", text):
-        return "zh"
-    if re.search(r"[A-Za-z]", text):
-        return "en"
-    raise RuntimeError("无法自动判断原文语言，请在语言列表中手动选择。")
 
 
 class ArgosTranslationEngine:
@@ -56,6 +42,22 @@ class ArgosTranslationEngine:
             return TranslationStatus(False, ())
         languages = tuple(language.code for language in translate.get_installed_languages())
         return TranslationStatus(True, languages)
+
+    def available_directions(self) -> set[TranslationDirection]:
+        """Return installed direct Argos pairs without performing a translation."""
+        try:
+            translate = self._load()
+        except RuntimeError:
+            return set()
+        languages = {
+            language.code: language for language in translate.get_installed_languages()
+        }
+        directions: set[TranslationDirection] = set()
+        for source, language in languages.items():
+            for target in languages:
+                if source != target and language.get_translation(languages[target]) is not None:
+                    directions.add((source, target))
+        return directions
 
     def translate(self, text: str, source: str, target: str) -> str:
         """Translate only through a directly installed language pair."""

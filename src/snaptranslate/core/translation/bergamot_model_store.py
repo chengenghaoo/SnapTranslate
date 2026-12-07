@@ -1,7 +1,7 @@
 """Mozilla Firefox Translations model registry and local model store.
 
 The catalog is metadata-only: model weights are downloaded only after an explicit
-user action. Each language direction is stored independently.
+user action. Registry file names are normalized to the keys expected by Bergamot.
 """
 
 from __future__ import annotations
@@ -23,6 +23,20 @@ MODEL_REGISTRY_URL = (
     "moz-fx-translations-data--303e-prod-translations-data/db/models.json"
 )
 MODEL_LICENSE = "MPL-2.0"
+
+# Mozilla's public GCS registry uses camelCase names for some artifacts, while
+# Bergamot's model loader expects these canonical file types.
+REGISTRY_FILE_KEYS = {
+    "model": "model",
+    "lexicalShortlist": "lex",
+    "lex": "lex",
+    "vocab": "vocab",
+    "srcVocab": "srcvocab",
+    "srcvocab": "srcvocab",
+    "trgVocab": "trgvocab",
+    "trgvocab": "trgvocab",
+    "qualityModel": "qualityModel",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,16 +93,22 @@ def _architecture_rank(architecture: str) -> int:
 
 
 def parse_model_registry(payload: dict[str, Any]) -> list[BergamotModel]:
-    """Parse Mozilla's registry and keep only models marked for a Release."""
+    """Parse Mozilla's GCS registry, retaining released direct-direction models."""
     base_url = str(payload.get("baseUrl", "")).rstrip("/")
     if not base_url:
         raise ValueError("Mozilla 模型目录缺少 baseUrl。")
 
     models: list[BergamotModel] = []
-    for pair_entries in payload.get("models", {}).values():
+    registry = payload.get("models")
+    if not isinstance(registry, dict):
+        raise ValueError("Mozilla 模型目录缺少有效的 models 字段。")
+
+    for pair_entries in registry.values():
         if not isinstance(pair_entries, list):
             continue
         for entry in pair_entries:
+            if not isinstance(entry, dict):
+                continue
             status = str(entry.get("releaseStatus") or "")
             if _release_rank(status) == 0:
                 continue
@@ -97,33 +117,47 @@ def parse_model_registry(payload: dict[str, Any]) -> list[BergamotModel]:
             target = str(entry.get("targetLanguage") or "").lower()
             architecture = str(entry.get("architecture") or "")
             files = entry.get("files") or {}
-            if not source or not target or not architecture or not files:
+            if not source or not target or not architecture or not isinstance(files, dict):
                 continue
 
             artifacts: list[BergamotArtifact] = []
             model_size: int | None = None
             model_sha256: str | None = None
-            for name, file_info in files.items():
-                path = str((file_info or {}).get("path") or "")
+            seen_names: set[str] = set()
+            for registry_name, raw_info in files.items():
+                if not isinstance(raw_info, dict):
+                    continue
+                path = str(raw_info.get("path") or "")
                 if not path:
                     continue
+                name = REGISTRY_FILE_KEYS.get(str(registry_name))
+                if name is None:
+                    continue
+                if name in seen_names:
+                    raise ValueError(f"模型目录包含重复的 {name} 文件。")
+                seen_names.add(name)
+
                 filename = Path(path).name
                 if filename.endswith(".gz"):
                     filename = filename[:-3]
                 artifacts.append(
                     BergamotArtifact(
-                        name=str(name),
+                        name=name,
                         url=f"{base_url}/{path.lstrip('/')}",
                         filename=filename,
-                        uncompressed_size=(file_info or {}).get("uncompressedSize"),
-                        uncompressed_sha256=(file_info or {}).get("uncompressedHash"),
+                        uncompressed_size=raw_info.get("uncompressedSize"),
+                        uncompressed_sha256=raw_info.get("uncompressedHash"),
                     )
                 )
                 if name == "model":
-                    model_size = (file_info or {}).get("uncompressedSize")
-                    model_sha256 = (file_info or {}).get("uncompressedHash")
+                    model_size = raw_info.get("uncompressedSize")
+                    model_sha256 = raw_info.get("uncompressedHash")
 
-            if artifacts and any(item.name == "model" for item in artifacts):
+            artifact_names = {item.name for item in artifacts}
+            has_vocab = "vocab" in artifact_names or {
+                "srcvocab", "trgvocab"
+            }.issubset(artifact_names)
+            if {"model", "lex"}.issubset(artifact_names) and has_vocab:
                 models.append(
                     BergamotModel(
                         source=source,
@@ -224,6 +258,7 @@ class BergamotModelStore:
 
                 output_path = temp_dir / artifact.filename
                 digest = hashlib.sha256()
+                uncompressed_size = 0
                 if artifact.url.endswith(".gz"):
                     with gzip.open(compressed_path, "rb") as source_file:
                         with output_path.open("wb") as output:
@@ -233,6 +268,7 @@ class BergamotModelStore:
                                     break
                                 output.write(chunk)
                                 digest.update(chunk)
+                                uncompressed_size += len(chunk)
                 else:
                     with compressed_path.open("rb") as source_file:
                         with output_path.open("wb") as output:
@@ -242,7 +278,11 @@ class BergamotModelStore:
                                     break
                                 output.write(chunk)
                                 digest.update(chunk)
+                                uncompressed_size += len(chunk)
 
+                if artifact.uncompressed_size is not None:
+                    if uncompressed_size != artifact.uncompressed_size:
+                        raise RuntimeError(f"{artifact.filename} 文件大小校验失败。")
                 if artifact.uncompressed_sha256:
                     if digest.hexdigest().lower() != artifact.uncompressed_sha256.lower():
                         raise RuntimeError(f"{artifact.filename} SHA-256 校验失败。")
@@ -276,7 +316,7 @@ class BergamotModelStore:
 
 
 class BergamotModelCatalog:
-    """Fetch Mozilla's public model registry and expose one model per direct pair."""
+    """Fetch Mozilla's public GCS model registry and expose direct language pairs."""
 
     def __init__(self, registry_url: str = MODEL_REGISTRY_URL) -> None:
         self.registry_url = registry_url

@@ -1,81 +1,59 @@
 # Firefox Translations / Bergamot integration
 
-## Decision
+## Selected runtime direction
 
-SnapTranslate will use Mozilla Firefox Translations (Bergamot) as the standard
-translation package provider.
+SnapTranslate uses Mozilla's prebuilt Bergamot WebAssembly runtime hosted
+inside a local Qt WebEngine page. We will not require users or CI to compile
+the Bergamot C++ project.
 
-- Translation weights are never bundled into the base installer.
-- A model is downloaded only after the user selects one direct language pair.
-- A reverse direction is a separate model.
-- No English pivot is allowed. If the exact direct pair is absent, the UI reports
-  that it is unavailable.
-- Model files are stored under the user's local application data directory,
-  separately from the application installation.
-- The model catalog is refreshed online; installed models are usable offline.
+The runtime is bundled with the application; translation models are installed
+as independent language-direction packages. Additional directions are
+downloaded only after an explicit user action. Installed packages must work
+fully offline.
 
-## Official registry findings (2026-12-03)
+See [bergamot-wasm-runtime.md](bergamot-wasm-runtime.md) for compatibility,
+implementation, and acceptance requirements.
 
-The current Mozilla model registry publishes individual direction entries and
-artifact URLs. Stable entries are selected by release status, preferring
-Desktop release models and then the highest-quality available architecture.
+## Distribution sources are separate
 
-The current registry includes direct models for:
+Mozilla distributes the WebAssembly runtime through Firefox Remote Settings
+(the `translations-wasm-v2` collection used by the pinned runtime record).
 
-| Direction | Current stable architecture | Model weight size (uncompressed) |
-| --- | --- | ---: |
-| Chinese → English | base | about 59.5 MB |
-| English → Chinese | base-memory | about 43.8 MB |
-| Japanese → English | base | about 59.5 MB |
-| English → Japanese | base-memory | about 43.8 MB |
+Language models are a separate distribution path. The public
+`mozilla/translations` project documents the model registry and public Google
+Cloud Storage bucket. Its live `models.json` registry contains a `baseUrl`
+and per-direction model entries. Each entry contains a model, lexical
+shortlist, and either one shared vocabulary or separate source/target
+vocabularies. Artifact keys in the registry include `lexicalShortlist`,
+`srcVocab`, and `trgVocab`; SnapTranslate normalizes these to Bergamot's
+runtime keys `lex`, `srcvocab`, and `trgvocab`.
 
-These are model-weight sizes only; vocabulary and shortlist files add to the
-download and installed size. The current registry does not publish direct
-Chinese ↔ Japanese entries. SnapTranslate must not pretend those directions
-are available and must not route them through English.
+Do not migrate language-model downloads to Remote Settings merely because the
+WASM runtime uses Remote Settings. Keep the two distribution mechanisms
+independent and verify each artifact using its own metadata.
 
-## Licensing
+## Existing native adapter
 
-Mozilla's current translations project identifies the released model files as
-MPL-2.0. The Bergamot translator source is also MPL-2.0. Redistribution still
-requires keeping applicable license and copyright notices. Each downloaded
-model receives a local manifest recording provider, direction, architecture,
-release status, model hash, and license.
+`src/snaptranslate/core/translation/bergamot_engine.py` is an experimental
+native-extension adapter with mocked unit tests. It is not the selected release
+runtime, is not wired into the desktop UI, and must not be treated as a working
+translation engine until a real native build and real-model test pass.
 
-The SnapTranslate repository's own license is a separate project decision. Do
-not assume the Mozilla license automatically applies to SnapTranslate's own
-source code or unrelated third-party dependencies.
+## Product constraints
 
-## Runtime selection
+- Default language directions: Chinese → English and English → Chinese.
+- Additional directions are opt-in downloads.
+- No English pivot is performed by SnapTranslate.
+- CPU execution is required; NVIDIA CUDA is not a product prerequisite.
+- No online translation API or hidden network access is permitted.
+- Preserve Mozilla Public License 2.0 notices for the runtime and model data.
 
-The preferred integration is the upstream Bergamot C++ engine through its
-Python bindings. The upstream source contains a CMake/MSVC build path and
-exposes Python service, model-loading, and translation APIs. This avoids adding
-QtWebEngine solely to host a WebAssembly runtime.
+## Current implementation status
 
-A dedicated Windows/Python 3.13 GitHub Actions workflow is being used to verify
-that the native extension can be built and loaded. It pins the Bergamot source
-revision and updates its vendored pybind11 submodule to a Python 3.13-compatible
-release for the build. The first smoke test initializes the native service
-without downloading a model.
-
-The current CI build targets AVX2 for the build-host smoke test. This is not yet
-the final distribution strategy: before shipping, SnapTranslate must either
-provide CPU-compatible builds or select a compatible binary at runtime. The
-installer must not assume every Windows computer supports AVX2.
-
-## Implementation stages
-
-1. Parse Mozilla's live registry and select one stable model per direct pair.
-2. Download all model artifacts on demand, decompress them, verify SHA-256
-   where Mozilla publishes a checksum, and install atomically per direction.
-3. Build and validate the native Bergamot runtime for Windows/Python 3.13.
-4. Generate the native model configuration from the installed artifact manifest
-   and connect the runtime to SnapTranslate's translation provider interface.
-5. Connect model refresh, download progress, installed state, and retry UI.
-6. Benchmark translation quality, cold load, warm latency, memory, and offline
-   behavior before removing the Argos fallback.
-
-The model catalog and local store are implemented in
-src/snaptranslate/core/translation/bergamot_model_store.py. The inference
-runtime and Settings UI are not yet marked complete.
+- Live Mozilla GCS registry schema is confirmed; parser normalizes the registry
+  artifact keys to the names expected by the Bergamot Worker.
+- The model store decompresses gzip artifacts, checks published uncompressed
+  size and SHA-256 values when supplied, and installs a manifest atomically.
+- The model store still needs a real download-and-load test using the pinned
+  WASM runtime. Unit tests alone do not prove model compatibility.
+- The Python/Qt WebEngine host and UI integration are still pending.
