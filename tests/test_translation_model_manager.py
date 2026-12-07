@@ -5,6 +5,7 @@ import io
 import json
 import threading
 import zipfile
+import urllib.error
 from pathlib import Path
 
 import pytest
@@ -244,4 +245,34 @@ def test_download_rejects_wrong_content_range_without_corrupt_append(tmp_path: P
     with pytest.raises(ValueError, match="断点续传范围"):
         manager.install("opus-mt-zh-en")
     partial = tmp_path / "models" / ".downloads" / "opus-mt-zh-en.zip.part"
-    assert partial.stat().st_size == partial_size
+    assert not partial.exists()
+
+
+def test_download_accepts_complete_partial_file_after_http_416(tmp_path: Path):
+    archive = make_archive()
+    catalog = tmp_path / "catalog.json"
+    write_catalog(catalog, archive)
+    data = json.loads(catalog.read_text(encoding="utf-8"))
+    data["models"][0]["archive_size"] = None
+    catalog.write_text(json.dumps(data), encoding="utf-8")
+    calls = 0
+
+    def opener(request, **_kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return FakeResponse(archive, fail_after=len(archive))
+        assert request.get_header("Range") == f"bytes={len(archive)}-"
+        raise urllib.error.HTTPError(
+            "https://models.example.test/zh-en.zip",
+            416,
+            "Range Not Satisfiable",
+            {},
+            None,
+        )
+
+    manager = TranslationModelManager(tmp_path / "models", catalog, opener=opener)
+    with pytest.raises(ConnectionError):
+        manager.install("opus-mt-zh-en")
+    assert manager.install("opus-mt-zh-en") is True
+    assert manager.installed_models() == ["opus-mt-zh-en"]
