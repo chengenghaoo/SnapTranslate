@@ -185,9 +185,9 @@ def build_stylesheet(tokens: dict[str, str] | None = None) -> str:
         color: {t['accent_pressed']};
         border: 1px solid #E8C7B2;
         border-radius: 4px;
-        padding: 3px 7px;
+        padding: 2px 5px;
         font-family: "Cascadia Mono", "Consolas";
-        font-size: 8.5pt;
+        font-size: 7.5pt;
     }}
     #emptyState {{ color: {t['muted']}; font-size: 10pt; }}
     #charCount {{ color: {t['muted']}; font-size: 8.5pt; }}
