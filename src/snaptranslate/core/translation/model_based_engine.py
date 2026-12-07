@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from snaptranslate.core.translation.engine import TranslationDirection
-from snaptranslate.core.translation.language import M2M100_LANGUAGE_NAMES, detect_source_language
+from snaptranslate.core.translation.language import M2M100_LANGUAGE_NAMES
 from snaptranslate.core.translation.m2m100_engine import M2M100TranslationEngine
 from snaptranslate.core.translation.translation_model_manager import TranslationModelManager
 
