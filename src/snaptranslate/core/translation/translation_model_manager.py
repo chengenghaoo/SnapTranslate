@@ -202,34 +202,114 @@ class TranslationModelManager:
 
     def _download(self, spec: TranslationModelSpec, destination: Path,
                   progress: Callable[[int, int], None] | None, cancel_token: Any | None) -> None:
+        """Download a verified archive, resuming an existing .part file when supported."""
         if not spec.archive_url or not spec.archive_sha256:
             raise RuntimeError(
                 f"{spec.label} 的安装包尚未发布。上传模型包后，需要在模型目录中配置 HTTPS 地址和 SHA-256。"
             )
         if not spec.archive_url.startswith("https://"):
             raise ValueError("模型安装包只允许使用 HTTPS 下载地址")
-        digest = hashlib.sha256()
-        downloaded = 0
-        with self._opener(spec.archive_url, timeout=60) as response:
-            total = int(response.headers.get("Content-Length", "0") or 0)
-            with destination.open("wb") as output:
+
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        if self._is_cancelled(cancel_token):
+            raise InterruptedError("用户取消了模型下载")
+
+        offset = destination.stat().st_size if destination.is_file() else 0
+        if spec.archive_size is not None and offset > spec.archive_size:
+            destination.unlink(missing_ok=True)
+            offset = 0
+
+        # A complete partial file can be reused without downloading it again.
+        if offset and spec.archive_size is not None and offset == spec.archive_size:
+            digest = hashlib.sha256()
+            with destination.open("rb") as existing:
+                for chunk in iter(lambda: existing.read(_CHUNK_SIZE), b""):
+                    digest.update(chunk)
+            if digest.hexdigest() == spec.archive_sha256:
+                if progress is not None:
+                    progress(offset, spec.archive_size)
+                return
+            destination.unlink(missing_ok=True)
+            offset = 0
+
+        headers = {"Accept-Encoding": "identity", "User-Agent": "SnapTranslate"}
+        if offset:
+            headers["Range"] = f"bytes={offset}-"
+        request = urllib.request.Request(spec.archive_url, headers=headers, method="GET")
+        with self._opener(request, timeout=60) as response:
+            status = getattr(response, "status", None)
+            if status is None:
+                getcode = getattr(response, "getcode", None)
+                status = getcode() if callable(getcode) else 200
+
+            if status == 206:
+                content_range = response.headers.get("Content-Range", "")
+                match = re.fullmatch(r"bytes (\\d+)-(\\d+)/(\\d+|\\*)", content_range.strip())
+                if not match or int(match.group(1)) != offset:
+                    raise ValueError("模型服务器返回了无效的断点续传范围，已停止下载以保护文件完整性")
+                total = int(match.group(3)) if match.group(3) != "*" else (
+                    spec.archive_size or 0
+                )
+                mode = "ab" if offset else "wb"
+                downloaded = offset
+            elif status == 200:
+                # The host ignored Range; restart cleanly instead of appending a full response.
+                mode = "wb"
+                downloaded = 0
+                total = int(response.headers.get("Content-Length", "0") or 0)
+                if spec.archive_size is not None:
+                    total = spec.archive_size
+            else:
+                raise RuntimeError(f"模型服务器返回 HTTP {status}，无法下载模型")
+
+            if spec.archive_size is not None:
+                if total and total != spec.archive_size:
+                    raise ValueError(
+                        f"模型服务器文件大小与目录配置不一致：{total} != {spec.archive_size}"
+                    )
+                total = spec.archive_size
+
+            digest = hashlib.sha256()
+            if mode == "ab":
+                with destination.open("rb") as existing:
+                    for chunk in iter(lambda: existing.read(_CHUNK_SIZE), b""):
+                        digest.update(chunk)
+
+            with destination.open(mode) as output:
                 while True:
                     if self._is_cancelled(cancel_token):
-                        raise InterruptedError("用户取消了模型下载")
+                        raise InterruptedError(
+                            f"用户取消了模型下载；已保留 {downloaded} 字节，下次可继续下载"
+                        )
                     chunk = response.read(_CHUNK_SIZE)
                     if not chunk:
                         break
                     output.write(chunk)
                     digest.update(chunk)
                     downloaded += len(chunk)
+                    if total and downloaded > total:
+                        destination.unlink(missing_ok=True)
+                        raise ValueError("模型服务器发送的数据超过了声明的文件大小")
                     if progress is not None:
                         progress(downloaded, total)
-        if digest.hexdigest() != spec.archive_sha256:
+
+        if total and downloaded < total:
+            raise InterruptedError(
+                f"模型下载意外中断；已保留 {downloaded}/{total} 字节，再次点击下载即可续传"
+            )
+        actual_digest = digest.hexdigest()
+        if actual_digest != spec.archive_sha256:
+            destination.unlink(missing_ok=True)
             raise ValueError(
-                f"模型安装包 SHA-256 校验失败：期望 {spec.archive_sha256}，实际 {digest.hexdigest()}"
+                f"模型安装包 SHA-256 校验失败：期望 {spec.archive_sha256}，实际 {actual_digest}。"
+                "已删除不完整或损坏的下载文件，请重新下载。"
             )
         if spec.archive_size is not None and downloaded != spec.archive_size:
-            raise ValueError(f"模型安装包大小不匹配：期望 {spec.archive_size}，实际 {downloaded}")
+            destination.unlink(missing_ok=True)
+            raise ValueError(
+                f"模型安装包大小不匹配：期望 {spec.archive_size}，实际 {downloaded}。"
+                "已删除损坏的下载文件，请重新下载。"
+            )
 
     @staticmethod
     def _safe_extract(archive: Path, destination: Path) -> None:
@@ -262,16 +342,17 @@ class TranslationModelManager:
             return False
         self.model_root.mkdir(parents=True, exist_ok=True)
         self.download_root.mkdir(parents=True, exist_ok=True)
+        # Keep the partial archive outside TemporaryDirectory so a later run can resume it.
+        archive = self.download_root / f"{model_id}.zip.part"
         with tempfile.TemporaryDirectory(prefix=f"{model_id}-", dir=self.download_root) as temp:
-            temp_dir = Path(temp)
-            archive = temp_dir / "package.zip"
-            staging = temp_dir / "staging"
+            staging = Path(temp) / "staging"
             staging.mkdir()
             self._download(spec, archive, progress_callback, cancel_token)
             if self._is_cancelled(cancel_token):
                 raise InterruptedError("用户取消了模型安装")
             self._safe_extract(archive, staging)
             if not self._validate_package(staging, spec):
+                archive.unlink(missing_ok=True)
                 raise ValueError("模型安装包内容不完整，或包内元数据与模型目录不匹配")
             backup = self.model_root / f".{target.name}.backup"
             if backup.exists():
@@ -288,6 +369,7 @@ class TranslationModelManager:
             else:
                 if backup.exists():
                     shutil.rmtree(backup)
+                archive.unlink(missing_ok=True)
         return True
 
     def import_archive(self, model_id: str, archive_path: Path) -> bool:
