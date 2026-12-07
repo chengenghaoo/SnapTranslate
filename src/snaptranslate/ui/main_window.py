@@ -138,7 +138,7 @@ class MainWindow(QMainWindow):
         self._nav_buttons[0].setChecked(True)
         side.addStretch()
 
-                self.local_badge = QLabel("●  离线可用\n翻译模型状态检查中…")
+        self.local_badge = QLabel("●  离线可用\n翻译模型状态检查中…")
         self.local_badge.setObjectName("localBadge")
         self.local_badge.setWordWrap(True)
         side.addWidget(self.local_badge)
@@ -941,9 +941,9 @@ class MainWindow(QMainWindow):
         self.text_translation_status.setText(detail)
         if hasattr(self, "local_badge"):
             if self.translation_engine.is_model_installed:
-                self.local_badge.setText("●  离线可用\\n翻译模型已安装 · 本地处理")
+                self.local_badge.setText("●  离线可用\n翻译模型已安装 · 本地处理")
             else:
-                self.local_badge.setText("●  未安装翻译模型\\n安装模型后即可离线翻译")
+                self.local_badge.setText("●  未安装翻译模型\n安装模型后即可离线翻译")
         if hasattr(self, "model_active_status"):
             self.model_active_status.setText(detail)
 
