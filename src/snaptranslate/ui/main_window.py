@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
     QStackedWidget,
     QPlainTextEdit,
     QProgressBar,
+    QSizePolicy,
     QStackedLayout,
     QVBoxLayout,
     QWidget,
@@ -104,9 +105,10 @@ class MainWindow(QMainWindow):
 
         sidebar = QFrame()
         sidebar.setObjectName("sidebar")
-        sidebar.setFixedWidth(216)
+        sidebar.setFixedWidth(232)
+        sidebar.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
         side = QVBoxLayout(sidebar)
-        side.setContentsMargins(20, 24, 20, 18)
+        side.setContentsMargins(16, 24, 16, 18)
         side.setSpacing(8)
 
         brand_row = QWidget()
@@ -117,6 +119,8 @@ class MainWindow(QMainWindow):
         brand = QLabel('<span style="color:#E6E8EB">Snap</span><span style="color:#C2410C">Translate</span>')
         brand.setTextFormat(Qt.TextFormat.RichText)
         brand.setObjectName("brand")
+        brand.setMinimumWidth(150)
+        brand.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         brand_layout.addWidget(brand)
         brand_layout.addStretch()
         side.addWidget(brand_row)
@@ -128,7 +132,7 @@ class MainWindow(QMainWindow):
         side.addWidget(tagline)
         side.addSpacing(28)
 
-        for index, title in enumerate(("截图翻译", "文本翻译", "历史记录", "设置")):
+        for index, title in enumerate(("▧   截图翻译", "文A   文本翻译", "◷   历史记录", "⚙   设置")):
             button = QPushButton(title)
             button.setObjectName("navButton")
             button.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -228,7 +232,11 @@ class MainWindow(QMainWindow):
         action_group.addWidget(self.capture_button)
         self._hotkey_keycaps_layout = QHBoxLayout()
         self._hotkey_keycaps_layout.setSpacing(4)
-        self._hotkey_keycaps_widgets: list[QLabel] = []
+        shortcut_hint = QLabel()
+        shortcut_hint.setObjectName("keycap")
+        shortcut_hint.setToolTip("截图快捷键，可在设置中修改")
+        self._hotkey_keycaps_widgets: list[QLabel] = [shortcut_hint]
+        self._hotkey_keycaps_layout.addWidget(shortcut_hint)
         action_group.addLayout(self._hotkey_keycaps_layout)
         header.addLayout(action_group)
         layout.addLayout(header)
@@ -399,16 +407,9 @@ class MainWindow(QMainWindow):
     def _refresh_hotkey_display(self) -> None:
         if not hasattr(self, "_hotkey_keycaps_layout"):
             return
-        for widget in self._hotkey_keycaps_widgets:
-            self._hotkey_keycaps_layout.removeWidget(widget)
-            widget.deleteLater()
-        self._hotkey_keycaps_widgets.clear()
         shortcut = self._saved_hotkey()
-        for key in shortcut.split("+"):
-            cap = QLabel(key.strip())
-            cap.setObjectName("keycap")
-            self._hotkey_keycaps_layout.addWidget(cap)
-            self._hotkey_keycaps_widgets.append(cap)
+        if self._hotkey_keycaps_widgets:
+            self._hotkey_keycaps_widgets[0].setText(f"快捷键  {shortcut.replace('+', ' + ')}")
         if hasattr(self, "capture_empty_label"):
             self.capture_empty_label.setText(
                 f"⌜   ⌝\n\n按 {shortcut} 框选屏幕上的文字\n⌞   ⌟"
