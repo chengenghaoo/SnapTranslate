@@ -5,8 +5,8 @@ from __future__ import annotations
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QThread, QSettings, QStandardPaths, Qt, Signal
-from PySide6.QtGui import QFont
+from PySide6.QtCore import QObject, QThread, QSettings, QStandardPaths, Qt, Signal, QTimer
+from PySide6.QtGui import QFont, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
@@ -22,6 +22,8 @@ from PySide6.QtWidgets import (
     QPushButton,
     QStackedWidget,
     QPlainTextEdit,
+    QProgressBar,
+    QStackedLayout,
     QVBoxLayout,
     QWidget,
 )
@@ -206,108 +208,356 @@ class MainWindow(QMainWindow):
 
     def _build_capture_page(self) -> QWidget:
         page = QWidget()
+        page.setObjectName("page")
         layout = QVBoxLayout(page)
-        layout.setContentsMargins(30, 26, 30, 22)
+        layout.setContentsMargins(32, 28, 32, 24)
         layout.setSpacing(16)
-        layout.addLayout(self._page_header(
-            "截图翻译", "框选屏幕内容，自动识别文字并使用本地模型翻译。"
-        ))
 
-        toolbar = QHBoxLayout()
-        self.capture_button = QPushButton("⌗  开始截图  ·  Ctrl+Shift+S")
+        header = QHBoxLayout()
+        header.addLayout(self._page_header(
+            "截图翻译", "框选屏幕内容，自动识别文字并使用本地模型翻译。"
+        ), 1)
+        action_group = QHBoxLayout()
+        action_group.setSpacing(9)
+        self.capture_button = QPushButton("开始截图")
         self.capture_button.setObjectName("primaryButton")
+        self.capture_button.setFixedHeight(40)
         self.capture_button.clicked.connect(self.start_screenshot)
-        toolbar.addWidget(self.capture_button)
-        toolbar.addStretch()
-        toolbar.addWidget(QLabel("原文语言"))
-        self.capture_source = self._language_selector("auto")
-        toolbar.addWidget(self.capture_source)
-        arrow = QLabel("→")
-        toolbar.addWidget(arrow)
-        toolbar.addWidget(QLabel("翻译为"))
-        self.capture_target = self._target_language_selector()
-        toolbar.addWidget(self.capture_target)
-        layout.addLayout(toolbar)
+        action_group.addWidget(self.capture_button)
+        self._hotkey_keycaps_layout = QHBoxLayout()
+        self._hotkey_keycaps_layout.setSpacing(4)
+        self._hotkey_keycaps_widgets: list[QLabel] = []
+        action_group.addLayout(self._hotkey_keycaps_layout)
+        header.addLayout(action_group)
+        layout.addLayout(header)
+
+        self.capture_busy = QProgressBar()
+        self.capture_busy.setRange(0, 0)
+        self.capture_busy.setTextVisible(False)
+        self.capture_busy.hide()
+        layout.addWidget(self.capture_busy)
 
         panes = QHBoxLayout()
-        panes.setSpacing(14)
-        original_panel, original_layout = self._panel("识别原文", "OCR 结果 · 可编辑")
-        self.ocr_output = QPlainTextEdit()
-        self.ocr_output.setPlaceholderText("截图后，识别出的文字会显示在这里。")
-        original_layout.addWidget(self.ocr_output, 1)
-        original_actions = QHBoxLayout()
-        copy_original = QPushButton("复制原文")
-        copy_original.clicked.connect(lambda: self._copy(self.ocr_output))
-        original_actions.addStretch()
-        original_actions.addWidget(copy_original)
-        original_layout.addLayout(original_actions)
+        panes.setSpacing(16)
 
-        translated_panel, translated_layout = self._panel("翻译结果", "离线翻译 · 不需要联网")
-        self.translation_output = QPlainTextEdit()
-        self.translation_output.setPlaceholderText("翻译结果会显示在这里。")
-        translated_layout.addWidget(self.translation_output, 1)
-        translated_actions = QHBoxLayout()
-        self.translation_hint = QLabel("等待截图")
-        self.translation_hint.setObjectName("muted")
+        original_panel = QFrame()
+        original_panel.setObjectName("panel")
+        original_layout = QVBoxLayout(original_panel)
+        original_layout.setContentsMargins(16, 14, 16, 12)
+        original_layout.setSpacing(8)
+        original_header = QHBoxLayout()
+        original_title = QLabel("原文")
+        original_title.setObjectName("panelTitle")
+        original_header.addWidget(original_title)
+        self.capture_source = self._language_selector("auto")
+        self.capture_source.setMinimumWidth(132)
+        original_header.addWidget(self.capture_source)
+        original_header.addStretch()
+        copy_original = QPushButton("复制原文")
+        copy_original.clicked.connect(
+            lambda: self._copy_with_feedback(self.ocr_output, copy_original, "复制原文")
+        )
+        original_header.addWidget(copy_original)
+        original_layout.addLayout(original_header)
+        self.ocr_output = QPlainTextEdit()
+        self.ocr_output.setPlaceholderText("")
+        self.ocr_output.setObjectName("editor")
+        original_editor, self.capture_empty_label = self._editor_with_empty_state(
+            self.ocr_output, "⌜   ⌝\n\n按快捷键框选屏幕上的文字\n⌞   ⌟"
+        )
+        original_layout.addWidget(original_editor, 1)
+        original_footer = QHBoxLayout()
+        self.ocr_count_label = QLabel("0 字")
+        self.ocr_count_label.setObjectName("charCount")
+        original_footer.addWidget(self.ocr_count_label)
+        original_footer.addStretch()
+        original_layout.addLayout(original_footer)
+        self.ocr_output.textChanged.connect(
+            lambda: self._update_character_count(self.ocr_output, self.ocr_count_label)
+        )
+
+        swap_column = QVBoxLayout()
+        swap_column.addStretch()
+        self.capture_swap_button = QPushButton("⇄")
+        self.capture_swap_button.setObjectName("swapButton")
+        self.capture_swap_button.setFixedSize(32, 32)
+        self.capture_swap_button.setToolTip("交换原文和译文语言；自动识别时不可交换")
+        self.capture_swap_button.clicked.connect(
+            lambda: self._swap_languages(self.capture_source, self.capture_target)
+        )
+        swap_column.addWidget(self.capture_swap_button)
+        swap_column.addStretch()
+
+        translated_panel = QFrame()
+        translated_panel.setObjectName("panel")
+        translated_layout = QVBoxLayout(translated_panel)
+        translated_layout.setContentsMargins(16, 14, 16, 12)
+        translated_layout.setSpacing(8)
+        translated_header = QHBoxLayout()
+        translated_title = QLabel("译文")
+        translated_title.setObjectName("panelTitle")
+        translated_header.addWidget(translated_title)
+        self.capture_target = self._target_language_selector()
+        self.capture_target.setMinimumWidth(132)
+        translated_header.addWidget(self.capture_target)
+        translated_header.addStretch()
+        self.translate_again_button = QPushButton("重新翻译")
+        self.translate_again_button.clicked.connect(self._translate_current_ocr)
+        translated_header.addWidget(self.translate_again_button)
         copy_translation = QPushButton("复制译文")
-        copy_translation.clicked.connect(lambda: self._copy(self.translation_output))
-        translated_actions.addWidget(self.translation_hint, 1)
-        translated_actions.addWidget(copy_translation)
-        translated_layout.addLayout(translated_actions)
+        copy_translation.clicked.connect(
+            lambda: self._copy_with_feedback(
+                self.translation_output, copy_translation, "复制译文"
+            )
+        )
+        translated_header.addWidget(copy_translation)
+        translated_layout.addLayout(translated_header)
+        self.translation_output = QPlainTextEdit()
+        self.translation_output.setReadOnly(True)
+        self.translation_output.setPlaceholderText("")
+        self.translation_output.setObjectName("editor")
+        translated_editor, self.translation_empty_label = self._editor_with_empty_state(
+            self.translation_output, "译文会显示在这里"
+        )
+        translated_layout.addWidget(translated_editor, 1)
+        translated_footer = QHBoxLayout()
+        self.translation_hint = QLabel("等待截图")
+        self.translation_hint.setObjectName("statusPill")
+        self._set_status_pill(self.translation_hint, "等待截图", "idle")
+        translated_footer.addWidget(self.translation_hint)
+        translated_footer.addStretch()
+        translated_layout.addLayout(translated_footer)
+
         panes.addWidget(original_panel, 1)
+        panes.addLayout(swap_column)
         panes.addWidget(translated_panel, 1)
         layout.addLayout(panes, 1)
 
-        bottom = QHBoxLayout()
+        workflow = QHBoxLayout()
+        self._pipeline_states = ["pending", "pending", "pending"]
+        self._pipeline_step_labels: list[QLabel] = []
+        for index, title in enumerate(("截图", "识别", "翻译")):
+            step = QLabel()
+            step.setObjectName("pipelineStep")
+            self._pipeline_step_labels.append(step)
+            workflow.addWidget(step)
+            if index < 2:
+                separator = QLabel("→")
+                separator.setObjectName("muted")
+                workflow.addWidget(separator)
         self.workflow_status = QLabel("准备就绪 · 首次运行会初始化 OCR 模型")
         self.workflow_status.setObjectName("statusHint")
-        bottom.addWidget(self.workflow_status, 1)
-        self.translate_again_button = QPushButton("重新翻译")
-        self.translate_again_button.clicked.connect(self._translate_current_ocr)
-        bottom.addWidget(self.translate_again_button)
-        layout.addLayout(bottom)
+        workflow.addWidget(self.workflow_status, 1)
+        layout.addLayout(workflow)
+        self.capture_source.currentIndexChanged.connect(self._update_capture_swap_state)
+        self.capture_target.currentIndexChanged.connect(self._update_capture_swap_state)
+        self._render_pipeline_steps()
+        self._update_capture_swap_state()
+        self._refresh_hotkey_display()
         return page
+
+    def _editor_with_empty_state(
+        self, editor: QPlainTextEdit, message: str
+    ) -> tuple[QWidget, QLabel]:
+        container = QWidget()
+        stack = QStackedLayout(container)
+        stack.setContentsMargins(0, 0, 0, 0)
+        stack.setStackingMode(QStackedLayout.StackingMode.StackAll)
+        stack.addWidget(editor)
+        empty = QLabel(message)
+        empty.setObjectName("emptyState")
+        empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        empty.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        stack.addWidget(empty)
+        empty.setVisible(not bool(editor.toPlainText().strip()))
+        editor.textChanged.connect(
+            lambda: empty.setVisible(not bool(editor.toPlainText().strip()))
+        )
+        return container, empty
+
+    def _update_character_count(
+        self, editor: QPlainTextEdit, label: QLabel
+    ) -> None:
+        label.setText(f"{len(editor.toPlainText())} 字")
+
+    def _set_status_pill(self, label: QLabel, message: str, state: str) -> None:
+        label.setText(message)
+        label.setProperty("status", state)
+        label.style().unpolish(label)
+        label.style().polish(label)
+        label.update()
+
+    def _copy_with_feedback(
+        self, editor: QPlainTextEdit, button: QPushButton, default_text: str
+    ) -> None:
+        QApplication.clipboard().setText(editor.toPlainText())
+        button.setText("已复制 ✓")
+        QTimer.singleShot(1500, lambda: button.setText(default_text))
+
+    def _refresh_hotkey_display(self) -> None:
+        if not hasattr(self, "_hotkey_keycaps_layout"):
+            return
+        for widget in self._hotkey_keycaps_widgets:
+            self._hotkey_keycaps_layout.removeWidget(widget)
+            widget.deleteLater()
+        self._hotkey_keycaps_widgets.clear()
+        shortcut = self._saved_hotkey()
+        for key in shortcut.split("+"):
+            cap = QLabel(key.strip())
+            cap.setObjectName("keycap")
+            self._hotkey_keycaps_layout.addWidget(cap)
+            self._hotkey_keycaps_widgets.append(cap)
+        if hasattr(self, "capture_empty_label"):
+            self.capture_empty_label.setText(
+                f"⌜   ⌝\n\n按 {shortcut} 框选屏幕上的文字\n⌞   ⌟"
+            )
+
+    def _update_capture_swap_state(self, *_args) -> None:
+        if hasattr(self, "capture_swap_button"):
+            automatic = self.capture_source.currentData() == "auto"
+            self.capture_swap_button.setEnabled(not automatic)
+            self.capture_swap_button.setToolTip(
+                "源语言为自动识别时不能交换" if automatic else "交换原文和译文语言"
+            )
+
+    @staticmethod
+    def _swap_languages(source: QComboBox, target: QComboBox) -> None:
+        source_code = source.currentData()
+        target_code = target.currentData()
+        if source_code == "auto" or not target_code:
+            return
+        source_index = source.findData(target_code)
+        target_index = target.findData(source_code)
+        if source_index >= 0 and target_index >= 0:
+            source.setCurrentIndex(source_index)
+            target.setCurrentIndex(target_index)
+
+    def _render_pipeline_steps(self) -> None:
+        symbols = {"pending": "○", "running": "●", "done": "✓", "failed": "✕"}
+        for label, title, state in zip(
+            self._pipeline_step_labels, ("截图", "识别", "翻译"), self._pipeline_states
+        ):
+            label.setText(f"{symbols[state]}  {title}")
+            label.setProperty("status", state)
+            label.style().unpolish(label)
+            label.style().polish(label)
 
     def _build_text_page(self) -> QWidget:
         page = QWidget()
+        page.setObjectName("page")
         layout = QVBoxLayout(page)
-        layout.setContentsMargins(30, 26, 30, 22)
+        layout.setContentsMargins(32, 28, 32, 24)
         layout.setSpacing(16)
-        layout.addLayout(self._page_header("文本翻译", "支持 100 种语言；自动识别中文、English、日本語，其他语言请手动选择源语言。"))
-        language_row = QHBoxLayout()
-        language_row.addWidget(QLabel("源语言"))
-        self.text_source = self._language_selector("auto")
-        language_row.addWidget(self.text_source)
-        language_row.addWidget(QLabel("目标语言"))
-        self.text_target = self._target_language_selector()
-        language_row.addWidget(self.text_target)
-        language_row.addStretch()
-        layout.addLayout(language_row)
+        layout.addLayout(self._page_header(
+            "文本翻译",
+            "支持 100 种语言；自动识别中文、English、日本語，其他语言请手动选择源语言。"
+        ))
 
-        source_panel, source_layout = self._panel("输入文本")
+        panes = QHBoxLayout()
+        panes.setSpacing(16)
+
+        source_panel = QFrame()
+        source_panel.setObjectName("panel")
+        source_layout = QVBoxLayout(source_panel)
+        source_layout.setContentsMargins(16, 14, 16, 12)
+        source_layout.setSpacing(8)
+        source_header = QHBoxLayout()
+        source_title = QLabel("输入文本")
+        source_title.setObjectName("panelTitle")
+        source_header.addWidget(source_title)
+        self.text_source = self._language_selector("auto")
+        self.text_source.setMinimumWidth(132)
+        source_header.addWidget(self.text_source)
+        source_header.addStretch()
+        clear_button = QPushButton("清空")
+        source_header.addWidget(clear_button)
+        source_layout.addLayout(source_header)
         self.text_input = QPlainTextEdit()
-        self.text_input.setPlaceholderText("在这里输入或粘贴需要翻译的内容……")
-        source_layout.addWidget(self.text_input, 1)
-        target_panel, target_layout = self._panel("翻译结果")
+        self.text_input.setPlaceholderText("")
+        self.text_input.setObjectName("editor")
+        source_editor, self.text_empty_label = self._editor_with_empty_state(
+            self.text_input, "输入或粘贴文字，自动识别语言"
+        )
+        source_layout.addWidget(source_editor, 1)
+        source_footer = QHBoxLayout()
+        self.text_input_count = QLabel("0 字")
+        self.text_input_count.setObjectName("charCount")
+        source_footer.addWidget(self.text_input_count)
+        source_footer.addStretch()
+        source_layout.addLayout(source_footer)
+        self.text_input.textChanged.connect(
+            lambda: self._update_character_count(self.text_input, self.text_input_count)
+        )
+        clear_button.clicked.connect(self.text_input.clear)
+
+        swap_column = QVBoxLayout()
+        swap_column.addStretch()
+        swap_button = QPushButton("⇄")
+        swap_button.setObjectName("swapButton")
+        swap_button.setFixedSize(32, 32)
+        swap_button.setToolTip("交换源语言和目标语言；自动识别时不可交换")
+        swap_button.clicked.connect(
+            lambda: self._swap_languages(self.text_source, self.text_target)
+        )
+        swap_column.addWidget(swap_button)
+        swap_column.addStretch()
+
+        target_panel = QFrame()
+        target_panel.setObjectName("panel")
+        target_layout = QVBoxLayout(target_panel)
+        target_layout.setContentsMargins(16, 14, 16, 12)
+        target_layout.setSpacing(8)
+        target_header = QHBoxLayout()
+        target_title = QLabel("译文")
+        target_title.setObjectName("panelTitle")
+        target_header.addWidget(target_title)
+        self.text_target = self._target_language_selector()
+        self.text_target.setMinimumWidth(132)
+        target_header.addWidget(self.text_target)
+        target_header.addStretch()
+        copy = QPushButton("复制译文")
+        copy.clicked.connect(
+            lambda: self._copy_with_feedback(
+                self.text_translation_output, copy, "复制译文"
+            )
+        )
+        target_header.addWidget(copy)
+        target_layout.addLayout(target_header)
         self.text_translation_output = QPlainTextEdit()
         self.text_translation_output.setReadOnly(True)
-        self.text_translation_output.setPlaceholderText("翻译结果会显示在这里。")
-        target_layout.addWidget(self.text_translation_output, 1)
-        layout.addWidget(source_panel, 1)
-        layout.addWidget(target_panel, 1)
+        self.text_translation_output.setPlaceholderText("")
+        self.text_translation_output.setObjectName("editor")
+        target_editor, self.text_translation_empty_label = self._editor_with_empty_state(
+            self.text_translation_output, "译文会显示在这里"
+        )
+        target_layout.addWidget(target_editor, 1)
+        target_footer = QHBoxLayout()
+        self.text_translation_status = QLabel("等待输入")
+        self.text_translation_status.setObjectName("statusPill")
+        self._set_status_pill(self.text_translation_status, "等待输入", "idle")
+        target_footer.addWidget(self.text_translation_status)
+        target_footer.addStretch()
+        target_layout.addLayout(target_footer)
+
+        panes.addWidget(source_panel, 1)
+        panes.addLayout(swap_column)
+        panes.addWidget(target_panel, 1)
+        layout.addLayout(panes, 1)
 
         actions = QHBoxLayout()
         self.text_translate_button = QPushButton("开始翻译")
         self.text_translate_button.setObjectName("primaryButton")
+        self.text_translate_button.setToolTip("开始翻译（Ctrl+Enter）")
         self.text_translate_button.clicked.connect(self._translate_text)
         actions.addWidget(self.text_translate_button)
-        self.text_translation_status = QLabel("自动识别中 / 英 / 日 · 其他语言可手动选择")
-        self.text_translation_status.setObjectName("muted")
-        actions.addWidget(self.text_translation_status, 1)
-        copy = QPushButton("复制译文")
-        copy.clicked.connect(lambda: self._copy(self.text_translation_output))
-        actions.addWidget(copy)
+        shortcut_hint = QLabel("Ctrl + Enter")
+        shortcut_hint.setObjectName("keycap")
+        actions.addWidget(shortcut_hint)
+        actions.addStretch()
         layout.addLayout(actions)
+        shortcut = QShortcut(QKeySequence("Ctrl+Return"), self)
+        shortcut.activated.connect(self._translate_text)
+        self._text_translate_shortcut = shortcut
         return page
 
     def _build_history_page(self) -> QWidget:
