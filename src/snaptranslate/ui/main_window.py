@@ -134,17 +134,14 @@ class MainWindow(QMainWindow):
         side.addSpacing(28)
 
         nav_items = (
-            ("截图翻译", QStyle.StandardPixmap.SP_DesktopIcon),
-            ("文A   文本翻译", None),
-            ("历史记录", QStyle.StandardPixmap.SP_FileDialogInfoView),
-            ("设置", QStyle.StandardPixmap.SP_FileDialogContentsView),
+            "▱   截图翻译",
+            "文A   文本翻译",
+            "◷   历史记录",
+            "☷   设置",
         )
-        for index, (title, icon_kind) in enumerate(nav_items):
+        for index, title in enumerate(nav_items):
             button = QPushButton(title)
             button.setObjectName("navButton")
-            if icon_kind is not None:
-                button.setIcon(self.style().standardIcon(icon_kind))
-                button.setIconSize(QSize(22, 22))
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.setCheckable(True)
             button.clicked.connect(
@@ -433,9 +430,7 @@ class MainWindow(QMainWindow):
             self._hotkey_keycaps_widgets[0].setText(f"快捷键  {shortcut.replace('+', ' + ')}")
         if hasattr(self, "capture_empty_label"):
             self.capture_empty_label.setText(
-                f"┌────────────────────────────────────┐\n"
-                f"│  按 {shortcut} 框选屏幕上的文字  │\n"
-                f"└────────────────────────────────────┘"
+                f"按 {shortcut} 框选屏幕上的文字"
             )
 
     def _update_capture_swap_state(self, *_args) -> None:
@@ -608,16 +603,18 @@ class MainWindow(QMainWindow):
         ))
         panel, panel_layout = self._panel("最近任务")
         self.recent_tasks_empty = QLabel(
-            "◷\n\n还没有历史记录\n本次会话完成的翻译任务会显示在这里，关闭程序后自动清空。"
+            "◷  还没有历史记录\n本次会话完成的翻译任务会显示在这里，关闭程序后自动清空。"
         )
         self.recent_tasks_empty.setObjectName("emptyState")
-        self.recent_tasks_empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.recent_tasks_empty.setWordWrap(True)
-        self.recent_tasks_empty.setMinimumHeight(0)
-        self.recent_tasks_empty.setSizePolicy(
-            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        self.recent_tasks_empty.setAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
         )
+        self.recent_tasks_empty.setWordWrap(True)
+        self.recent_tasks_empty.setFixedHeight(64)
         panel_layout.addWidget(self.recent_tasks_empty)
+        self.recent_tasks_panel = panel
+        # Keep the empty-state card compact instead of stretching it to the page height.
+        panel.setMaximumHeight(260)
         self.recent_tasks_list = QListWidget()
         self.recent_tasks_list.currentItemChanged.connect(
             self._show_recent_task_detail
@@ -657,6 +654,7 @@ class MainWindow(QMainWindow):
         }
         self._recent_tasks.insert(0, task)
         self.recent_tasks_empty.hide()
+        self.recent_tasks_panel.setMaximumHeight(16777215)
         self.recent_tasks_list.show()
         self.recent_task_detail.show()
         preview = " ".join(original.split())
