@@ -162,10 +162,16 @@ class MainWindow(QMainWindow):
             side.addWidget(button)
             self._nav_buttons.append(button)
         self._nav_buttons[0].setChecked(True)
-        side.addStretch()
+        # Keep a stable footer after startup; sidebar layout remains independent
+        # of transient initialization messages.
+        side.addStretch(1)
 
         self.local_badge = QLabel("●  离线可用\n翻译模型状态检查中…")
         self.local_badge.setObjectName("localBadge")
+        self.local_badge.setMinimumHeight(56)
+        self.local_badge.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        )
         self.local_badge.setTextFormat(Qt.TextFormat.RichText)
         self.local_badge.setWordWrap(True)
         side.addWidget(self.local_badge)
@@ -176,8 +182,10 @@ class MainWindow(QMainWindow):
         root = QHBoxLayout(central)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
-        root.addWidget(sidebar)
+        root.addWidget(sidebar, 0)
         root.addWidget(self.pages, 1)
+        root.setStretch(0, 0)
+        root.setStretch(1, 1)
         self.setCentralWidget(central)
         self.setStyleSheet(build_stylesheet())
         self.statusBar().showMessage("就绪 · 截图和翻译均在本机处理")
@@ -617,10 +625,9 @@ class MainWindow(QMainWindow):
             "◷  还没有历史记录\n本次会话完成的翻译任务会显示在这里，关闭程序后自动清空。"
         )
         self.recent_tasks_empty.setObjectName("emptyState")
-        self.recent_tasks_empty.setAlignment(
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
-        )
+        self.recent_tasks_empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.recent_tasks_empty.setWordWrap(True)
+        self.recent_tasks_empty.setStyleSheet("font-size: 12pt;")
         self.recent_tasks_empty.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
         )
