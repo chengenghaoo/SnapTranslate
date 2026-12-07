@@ -24,11 +24,12 @@ def _draw_ribbon(painter: QPainter, width: int, height: int, phase: float = 0.0)
 
 
 class StartupLogo(QWidget):
-    """Animated blue ribbon mark shared by startup and the main interface."""
+    """Static approved blue ribbon mark shared by startup and the main interface."""
 
     def __init__(self, parent: QWidget | None = None, size: tuple[int, int] = (88, 72)) -> None:
         super().__init__(parent)
         self.setFixedSize(*size)
+
     def paintEvent(self, _event) -> None:
         painter = QPainter(self)
         _draw_ribbon(painter, self.width(), self.height())
