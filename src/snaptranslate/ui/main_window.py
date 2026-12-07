@@ -66,6 +66,7 @@ class MainWindow(QMainWindow):
         self._downloadable_model_ids: set[str] = set()
         self._installed_model_ids: set[str] = set()
         self._protected_model_ids: set[str] = set()
+        self._model_catalog_loaded = False
         self._overlay: ScreenshotOverlay | None = None
         self._hotkey: GlobalHotkey | None = None
         self._worker_thread: QThread | None = None
@@ -355,26 +356,16 @@ class MainWindow(QMainWindow):
         model_panel, model_layout = self._panel("本地模型")
         self.ocr_model_status = QLabel("OCR：按需加载，首次识别需要初始化模型")
         self.translation_model_status = QLabel("翻译：检查中…")
-        for item in (self.ocr_model_status, self.translation_model_status):
-            item.setObjectName("muted")
-            model_layout.addWidget(item)
-        model_hint = QLabel(
-            "基础中英模型和其他语言模型均由本机管理。模型安装包发布后可在此下载；"
-            "安装完成后可完全离线使用。当前中英模型包尚未发布下载地址。"
-        )
-        model_hint.setWordWrap(True)
-        model_hint.setObjectName("muted")
-        model_layout.addWidget(model_hint)
+        self.ocr_model_status.setObjectName("muted")
+        self.translation_model_status.setObjectName("muted")
+        model_layout.addWidget(self.translation_model_status)
 
         self.model_direction_combo = QComboBox()
+        self.model_direction_combo.setPlaceholderText("正在读取本地模型…")
         self.model_direction_combo.currentIndexChanged.connect(
             self._update_model_install_button
         )
         model_actions = QHBoxLayout()
-        self.model_refresh_button = QPushButton("检查本地模型")
-        self.model_refresh_button.clicked.connect(
-            lambda: self._start_model_management("refresh")
-        )
         self.model_install_button = QPushButton("下载所选模型")
         self.model_install_button.setObjectName("primaryButton")
         self.model_install_button.setEnabled(False)
@@ -391,7 +382,6 @@ class MainWindow(QMainWindow):
         self.model_remove_button.clicked.connect(self._remove_selected_model)
         self.model_remove_button.setEnabled(False)
         model_actions.addWidget(self.model_direction_combo, 1)
-        model_actions.addWidget(self.model_refresh_button)
         model_actions.addWidget(self.model_install_button)
         model_actions.addWidget(self.model_import_button)
         model_actions.addWidget(self.model_activate_button)
@@ -400,7 +390,7 @@ class MainWindow(QMainWindow):
         self.model_active_status = QLabel("当前翻译模型：检查中…")
         self.model_active_status.setObjectName("muted")
         model_layout.addWidget(self.model_active_status)
-        self.model_catalog_status = QLabel("点击“检查本地模型”查看安装状态。模型包发布后即可下载；当前尚未发布的模型会明确标注。")
+        self.model_catalog_status = QLabel("进入设置时自动读取模型状态。未安装的模型可导入匹配的 ZIP。")
         self.model_catalog_status.setWordWrap(True)
         self.model_catalog_status.setObjectName("muted")
         model_layout.addWidget(self.model_catalog_status)
@@ -443,7 +433,6 @@ class MainWindow(QMainWindow):
             model_id = str(self.model_direction_combo.currentData() or "")
             if not model_id:
                 return
-        self.model_refresh_button.setEnabled(False)
         self.model_install_button.setEnabled(False)
         self.model_import_button.setEnabled(False)
         self.model_remove_button.setEnabled(False)
@@ -473,7 +462,6 @@ class MainWindow(QMainWindow):
     def _update_model_catalog(self, rows: list) -> None:
         installed = []
         downloadable = []
-        unpublished = []
         self._downloadable_model_ids.clear()
         self._installed_model_ids.clear()
         self._protected_model_ids.clear()
@@ -484,7 +472,8 @@ class MainWindow(QMainWindow):
         self.model_direction_combo.blockSignals(True)
         self.model_direction_combo.clear()
         for model_id, label, status, is_default, _runtime in rows:
-            display_label = f"{label}（{status}）"
+            is_installed = status == "已安装"
+            display_label = f"{label}（{'已安装' if is_installed else '未安装'}）"
             if is_default:
                 display_label += " · 不可卸载"
                 self._protected_model_ids.add(model_id)
@@ -495,19 +484,16 @@ class MainWindow(QMainWindow):
             elif status == "可下载":
                 downloadable.append(label)
                 self._downloadable_model_ids.add(model_id)
-            else:
-                unpublished.append(label)
         restore_index = self.model_direction_combo.findData(previous_id)
         if restore_index >= 0:
             self.model_direction_combo.setCurrentIndex(restore_index)
         self.model_direction_combo.blockSignals(False)
         self._update_model_install_button()
-        summary = (
-            "已安装：" + ("、".join(installed) if installed else "暂无")
-            + "\n可下载：" + ("、".join(downloadable) if downloadable else "暂无")
-            + "\n待发布/可通过 ZIP 导入：" + ("、".join(unpublished) if unpublished else "暂无")
+        self._model_catalog_loaded = True
+        self.model_catalog_status.setText(
+            f"已安装 {len(installed)} 个模型 · 未安装 {self.model_direction_combo.count() - len(installed)} 个模型。"
+            "未安装模型可导入对应 ZIP；下载功能仅对已发布安装包的模型开放。"
         )
-        self.model_catalog_status.setText(summary)
         self._refresh_translation_status()
 
     def _update_model_install_button(self, *_args) -> None:
@@ -544,7 +530,6 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(f"模型操作失败：{message}", 10000)
 
     def _on_model_thread_finished(self) -> None:
-        self.model_refresh_button.setEnabled(True)
         self._update_model_install_button()
         self._model_thread = None
         self._model_worker = None
@@ -873,6 +858,8 @@ class MainWindow(QMainWindow):
         self.pages.setCurrentIndex(index)
         for button_index, button in enumerate(self._nav_buttons):
             button.setChecked(button_index == index)
+        if index == 3 and not self._model_catalog_loaded:
+            self._start_model_management("refresh")
 
     def closeEvent(self, event) -> None:  # noqa: N802
         if self._hotkey is not None:
