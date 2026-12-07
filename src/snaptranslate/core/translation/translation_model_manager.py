@@ -326,7 +326,7 @@ class TranslationModelManager:
         # exited its context before removing an oversized or corrupt archive.
         if exceeded_size:
             destination.unlink(missing_ok=True)
-            raise ValueError("模型服务器发送的数据超过了声明的文件大小")
+            raise ValueError("模型安装包 SHA-256/文件大小校验失败：服务器发送的数据超过了声明的文件大小")
 
         if total and downloaded < total:
             raise InterruptedError(
