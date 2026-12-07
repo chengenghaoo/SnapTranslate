@@ -135,15 +135,16 @@ class MainWindow(QMainWindow):
 
         nav_items = (
             ("截图翻译", QStyle.StandardPixmap.SP_DesktopIcon),
-            ("文本翻译", QStyle.StandardPixmap.SP_FileDialogDetailedView),
+            ("文A   文本翻译", None),
             ("历史记录", QStyle.StandardPixmap.SP_FileDialogInfoView),
             ("设置", QStyle.StandardPixmap.SP_FileDialogContentsView),
         )
         for index, (title, icon_kind) in enumerate(nav_items):
             button = QPushButton(title)
             button.setObjectName("navButton")
-            button.setIcon(self.style().standardIcon(icon_kind))
-            button.setIconSize(QSize(22, 22))
+            if icon_kind is not None:
+                button.setIcon(self.style().standardIcon(icon_kind))
+                button.setIconSize(QSize(22, 22))
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.setCheckable(True)
             button.clicked.connect(
