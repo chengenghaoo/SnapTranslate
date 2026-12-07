@@ -2,32 +2,6 @@
   "schema_version": 1,
   "models": [
     {
-      "model_id": "opus-mt-zh-en",
-      "source": "zh",
-      "target": "en",
-      "label": "中文 → 英文",
-      "upstream_model": "Helsinki-NLP/opus-mt-zh-en",
-      "upstream_revision": "cf109095479db38d6df799875e34039d4938aaa6",
-      "license": "CC-BY-4.0",
-      "source_prefix": "",
-      "archive_url": null,
-      "archive_sha256": null,
-      "archive_size": null
-    },
-    {
-      "model_id": "opus-mt-en-zh",
-      "source": "en",
-      "target": "zh",
-      "label": "英文 → 中文",
-      "upstream_model": "Helsinki-NLP/opus-mt-en-zh",
-      "upstream_revision": "f262679c3e5af05c48745d6dc6c21b3a538cf1b7",
-      "license": "Apache-2.0",
-      "source_prefix": ">>cmn_Hans<<",
-      "archive_url": null,
-      "archive_sha256": null,
-      "archive_size": null
-    },
-    {
       "model_id": "m2m100-418m-int8",
       "label": "M2M100 418M INT8（默认基础模型）",
       "upstream_model": "facebook/m2m100_418M",
