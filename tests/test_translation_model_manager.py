@@ -38,30 +38,50 @@ class FakeResponse:
         return chunk
 
 
-def make_archive(model_id="opus-mt-zh-en", source="zh", target="en", revision="a" * 40):
+def make_archive(model_id="m2m100-1-2b-int8", revision="a" * 40):
+    files = {
+        "model/model.bin": b"model weights",
+        "model/config.json": b"{}",
+        "tokenizer/tokenizer_config.json": b"{}",
+        "tokenizer/vocab.json": b"{}",
+        "tokenizer/sentencepiece.bpe.model": b"sentencepiece",
+    }
+    metadata = {
+        "schema_version": 1,
+        "model_id": model_id,
+        "upstream_revision": revision,
+        "license": "MIT",
+        "runtime": "CTranslate2",
+        "compute_type": "int8",
+        "device": "cpu",
+    }
+    files["package.json"] = json.dumps(metadata).encode("utf-8")
+    manifest = {
+        name: hashlib.sha256(content).hexdigest()
+        for name, content in files.items()
+    }
+    files["files.sha256.json"] = json.dumps(manifest).encode("utf-8")
     stream = io.BytesIO()
-    metadata = {"schema_version": 1, "model_id": model_id, "source": source,
-                "target": target, "upstream_revision": revision, "license": "CC-BY-4.0",
-                "source_prefix": ""}
     with zipfile.ZipFile(stream, "w") as archive:
-        archive.writestr("model/config.json", "{}")
-        archive.writestr("tokenizer/tokenizer_config.json", "{}")
-        archive.writestr("tokenizer/vocab.json", "{}")
-        archive.writestr("tokenizer/source.spm", "source")
-        archive.writestr("tokenizer/target.spm", "target")
-        archive.writestr("package.json", json.dumps(metadata))
+        for name, content in files.items():
+            archive.writestr(name, content)
     return stream.getvalue()
 
 
-def write_catalog(path: Path, archive: bytes, *, url="https://models.example.test/zh-en.zip"):
+def write_catalog(path: Path, archive: bytes, *, url="https://models.example.test/m2m100.zip"):
     path.parent.mkdir(parents=True, exist_ok=True)
-    spec = {"model_id": "opus-mt-zh-en", "source": "zh", "target": "en",
-            "label": "中文 → 英文", "upstream_model": "Helsinki-NLP/opus-mt-zh-en",
-            "upstream_revision": "a" * 40, "license": "CC-BY-4.0", "source_prefix": "",
-            "archive_url": url, "archive_sha256": hashlib.sha256(archive).hexdigest(),
-            "archive_size": len(archive)}
+    spec = {
+        "model_id": "m2m100-1-2b-int8",
+        "label": "M2M100 1.2B INT8",
+        "upstream_model": "facebook/m2m100_1.2B",
+        "upstream_revision": "a" * 40,
+        "license": "MIT",
+        "runtime": "ctranslate2-m2m100",
+        "archive_url": url,
+        "archive_sha256": hashlib.sha256(archive).hexdigest(),
+        "archive_size": len(archive),
+    }
     path.write_text(json.dumps({"schema_version": 1, "models": [spec]}), encoding="utf-8")
-
 
 def make_manager(tmp_path, archive):
     catalog = tmp_path / "catalog.json"
@@ -77,16 +97,16 @@ def test_install_verifies_extracts_and_reports_progress(tmp_path: Path):
     archive = make_archive()
     manager, _ = make_manager(tmp_path, archive)
     progress = []
-    assert manager.install("opus-mt-zh-en", lambda done, total: progress.append((done, total)))
-    assert manager.installed_models() == ["opus-mt-zh-en"]
+    assert manager.install("m2m100-1-2b-int8", lambda done, total: progress.append((done, total)))
+    assert manager.installed_models() == ["m2m100-1-2b-int8"]
     assert progress[-1] == (len(archive), len(archive))
-    assert (tmp_path / "models" / "zh-en" / "model" / "config.json").is_file()
+    assert (tmp_path / "models" / "m2m100-1-2b-int8" / "model" / "config.json").is_file()
 
 
 def test_install_is_idempotent(tmp_path: Path):
     manager, _ = make_manager(tmp_path, make_archive())
-    assert manager.install("opus-mt-zh-en") is True
-    assert manager.install("opus-mt-zh-en") is False
+    assert manager.install("m2m100-1-2b-int8") is True
+    assert manager.install("m2m100-1-2b-int8") is False
 
 
 def test_corrupt_download_is_rejected_without_installing(tmp_path: Path):
@@ -98,8 +118,8 @@ def test_corrupt_download_is_rejected_without_installing(tmp_path: Path):
         opener=lambda *_args, **_kwargs: FakeResponse(archive + b"tampered"),
     )
     with pytest.raises(ValueError, match="SHA-256"):
-        manager.install("opus-mt-zh-en")
-    assert not (tmp_path / "models" / "zh-en").exists()
+        manager.install("m2m100-1-2b-int8")
+    assert not (tmp_path / "models" / "m2m100-1-2b-int8").exists()
 
 
 def test_cancelled_download_does_not_install(tmp_path: Path):
@@ -107,8 +127,8 @@ def test_cancelled_download_does_not_install(tmp_path: Path):
     token = threading.Event()
     token.set()
     with pytest.raises(InterruptedError, match="取消"):
-        manager.install("opus-mt-zh-en", cancel_token=token)
-    assert not (tmp_path / "models" / "zh-en").exists()
+        manager.install("m2m100-1-2b-int8", cancel_token=token)
+    assert not (tmp_path / "models" / "m2m100-1-2b-int8").exists()
 
 
 def test_archive_path_traversal_is_rejected(tmp_path: Path):
@@ -130,7 +150,7 @@ def test_unpublished_catalog_entry_has_clear_error(tmp_path: Path):
     data["models"][0]["archive_sha256"] = None
     catalog.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(RuntimeError, match="尚未发布"):
-        manager.install("opus-mt-zh-en")
+        manager.install("m2m100-1-2b-int8")
 
 
 def test_import_archive_installs_valid_local_zip(tmp_path: Path):
@@ -139,27 +159,27 @@ def test_import_archive_installs_valid_local_zip(tmp_path: Path):
     source = tmp_path / "downloaded-model.zip"
     source.write_bytes(archive)
 
-    assert manager.import_archive("opus-mt-zh-en", source) is True
-    assert manager.installed_models() == ["opus-mt-zh-en"]
-    assert (tmp_path / "models" / "zh-en" / "model" / "config.json").is_file()
+    assert manager.import_archive("m2m100-1-2b-int8", source) is True
+    assert manager.installed_models() == ["m2m100-1-2b-int8"]
+    assert (tmp_path / "models" / "m2m100-1-2b-int8" / "model" / "config.json").is_file()
 
 
 def test_import_archive_rejects_wrong_model_metadata(tmp_path: Path):
-    archive = make_archive(model_id="opus-mt-en-zh", source="en", target="zh")
+    archive = make_archive(model_id="m2m100-418m-int8")
     manager, _ = make_manager(tmp_path, make_archive())
     source = tmp_path / "wrong-model.zip"
     source.write_bytes(archive)
 
     with pytest.raises(ValueError, match="不完整|不匹配"):
-        manager.import_archive("opus-mt-zh-en", source)
-    assert not (tmp_path / "models" / "zh-en").exists()
+        manager.import_archive("m2m100-1-2b-int8", source)
+    assert not (tmp_path / "models" / "m2m100-1-2b-int8").exists()
 
 
 def test_remove_only_removes_validated_package(tmp_path: Path):
     manager, _ = make_manager(tmp_path, make_archive())
-    assert manager.install("opus-mt-zh-en")
-    assert manager.remove("opus-mt-zh-en") is True
-    assert manager.remove("opus-mt-zh-en") is False
+    assert manager.install("m2m100-1-2b-int8")
+    assert manager.remove("m2m100-1-2b-int8") is True
+    assert manager.remove("m2m100-1-2b-int8") is False
 
 
 def test_download_resumes_partial_file_with_http_range(tmp_path: Path):
@@ -186,13 +206,13 @@ def test_download_resumes_partial_file_with_http_range(tmp_path: Path):
 
     manager = TranslationModelManager(tmp_path / "models", catalog, opener=opener)
     with pytest.raises(ConnectionError, match="interruption"):
-        manager.install("opus-mt-zh-en")
+        manager.install("m2m100-1-2b-int8")
 
-    partial = tmp_path / "models" / ".downloads" / "opus-mt-zh-en.zip.part"
+    partial = tmp_path / "models" / ".downloads" / "m2m100-1-2b-int8.zip.part"
     assert partial.stat().st_size == partial_size
-    assert manager.install("opus-mt-zh-en") is True
+    assert manager.install("m2m100-1-2b-int8") is True
     assert requests[1].get_header("Range") == f"bytes={partial_size}-"
-    assert manager.installed_models() == ["opus-mt-zh-en"]
+    assert manager.installed_models() == ["m2m100-1-2b-int8"]
     assert not partial.exists()
 
 
@@ -213,9 +233,9 @@ def test_download_restarts_when_server_ignores_range(tmp_path: Path):
 
     manager = TranslationModelManager(tmp_path / "models", catalog, opener=opener)
     with pytest.raises(ConnectionError):
-        manager.install("opus-mt-zh-en")
-    assert manager.install("opus-mt-zh-en") is True
-    assert manager.installed_models() == ["opus-mt-zh-en"]
+        manager.install("m2m100-1-2b-int8")
+    assert manager.install("m2m100-1-2b-int8") is True
+    assert manager.installed_models() == ["m2m100-1-2b-int8"]
 
 
 def test_download_rejects_wrong_content_range_without_corrupt_append(tmp_path: Path):
@@ -241,10 +261,10 @@ def test_download_rejects_wrong_content_range_without_corrupt_append(tmp_path: P
 
     manager = TranslationModelManager(tmp_path / "models", catalog, opener=opener)
     with pytest.raises(ConnectionError):
-        manager.install("opus-mt-zh-en")
+        manager.install("m2m100-1-2b-int8")
     with pytest.raises(ValueError, match="断点续传范围"):
-        manager.install("opus-mt-zh-en")
-    partial = tmp_path / "models" / ".downloads" / "opus-mt-zh-en.zip.part"
+        manager.install("m2m100-1-2b-int8")
+    partial = tmp_path / "models" / ".downloads" / "m2m100-1-2b-int8.zip.part"
     assert not partial.exists()
 
 
@@ -273,6 +293,6 @@ def test_download_accepts_complete_partial_file_after_http_416(tmp_path: Path):
 
     manager = TranslationModelManager(tmp_path / "models", catalog, opener=opener)
     with pytest.raises(ConnectionError):
-        manager.install("opus-mt-zh-en")
-    assert manager.install("opus-mt-zh-en") is True
-    assert manager.installed_models() == ["opus-mt-zh-en"]
+        manager.install("m2m100-1-2b-int8")
+    assert manager.install("m2m100-1-2b-int8") is True
+    assert manager.installed_models() == ["m2m100-1-2b-int8"]
