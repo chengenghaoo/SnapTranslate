@@ -499,16 +499,19 @@ class MainWindow(QMainWindow):
     def _update_model_install_button(self, *_args) -> None:
         model_id = str(self.model_direction_combo.currentData() or "")
         is_installed = model_id in self._installed_model_ids
-        self.model_install_button.setEnabled(
-            model_id in self._downloadable_model_ids and not is_installed
-        )
-        self.model_import_button.setEnabled(bool(model_id) and not is_installed)
-        self.model_activate_button.setEnabled(
-            is_installed and model_id != self.translation_engine.selected_model_id
-        )
-        self.model_remove_button.setEnabled(
-            is_installed and model_id not in self._protected_model_ids
-        )
+        can_download = bool(model_id) and model_id in self._downloadable_model_ids and not is_installed
+        can_import = bool(model_id) and not is_installed
+        can_activate = is_installed and model_id != self.translation_engine.selected_model_id
+        can_remove = is_installed and model_id not in self._protected_model_ids
+
+        self.model_install_button.setVisible(can_download)
+        self.model_install_button.setEnabled(can_download)
+        self.model_import_button.setVisible(can_import)
+        self.model_import_button.setEnabled(can_import)
+        self.model_activate_button.setVisible(can_activate)
+        self.model_activate_button.setEnabled(can_activate)
+        self.model_remove_button.setVisible(can_remove)
+        self.model_remove_button.setEnabled(can_remove)
 
     def _activate_selected_model(self) -> None:
         model_id = str(self.model_direction_combo.currentData() or "")
