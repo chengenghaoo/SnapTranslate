@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QThread, QSettings, QStandardPaths, QSize, Qt, Signal, QTimer
+from PySide6.QtCore import QObject, QThread, QSettings, QStandardPaths, Qt, Signal, QTimer
 from PySide6.QtGui import QFont, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
@@ -25,7 +25,6 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QProgressBar,
     QSizePolicy,
-    QStyle,
     QStackedLayout,
     QVBoxLayout,
     QWidget,
@@ -282,9 +281,7 @@ class MainWindow(QMainWindow):
         self.ocr_output.setObjectName("editor")
         original_editor, self.capture_empty_label = self._editor_with_empty_state(
             self.ocr_output,
-            "┌────────────────────────────────────┐\n"
-            "│  按快捷键框选屏幕上的文字  │\n"
-            "└────────────────────────────────────┘"
+            "按快捷键框选屏幕上的文字"
         )
         original_layout.addWidget(original_editor, 1)
         original_footer = QHBoxLayout()
