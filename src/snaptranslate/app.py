@@ -153,7 +153,7 @@ class StartupSplash(QWidget):
             (self.height() - self.brand_lockup.height()) // 2,
         )
         self._brand_effect = QGraphicsOpacityEffect(self.brand_lockup)
-        self._brand_effect.setOpacity(0.0)
+        self._brand_effect.setOpacity(1.0)
         self.brand_lockup.setGraphicsEffect(self._brand_effect)
 
     def _animate_opacity(
@@ -166,11 +166,6 @@ class StartupSplash(QWidget):
         animation.setEasingCurve(QEasingCurve.Type.OutCubic)
         animation.start()
         return animation
-
-    def reveal_brand(self) -> None:
-        self._brand_animations.append(
-            self._animate_opacity(self._brand_effect, 0.0, 1.0, 520)
-        )
 
     def reveal_skeleton(self) -> None:
         # Crossfade the centered logo/wordmark into the full-window skeleton.
@@ -217,7 +212,6 @@ def main() -> int:
         fade.finished.connect(splash.close)
 
     # 250ms white -> 520ms logo fade-in -> 760ms skeleton crossfade -> app.
-    QTimer.singleShot(250, splash.reveal_brand)
-    QTimer.singleShot(1250, splash.reveal_skeleton)
-    QTimer.singleShot(2350, reveal_main_window)
+    QTimer.singleShot(2000, splash.reveal_skeleton)
+    QTimer.singleShot(3100, reveal_main_window)
     return app.exec()
