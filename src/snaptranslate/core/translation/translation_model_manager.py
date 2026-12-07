@@ -244,7 +244,7 @@ class TranslationModelManager:
 
             if status == 206:
                 content_range = response.headers.get("Content-Range", "")
-                match = re.fullmatch(r"bytes (\\d+)-(\\d+)/(\\d+|\\*)", content_range.strip())
+                match = re.fullmatch(r"bytes (\d+)-(\d+)/(\d+|\*)", content_range.strip())
                 if not match or int(match.group(1)) != offset:
                     raise ValueError("模型服务器返回了无效的断点续传范围，已停止下载以保护文件完整性")
                 total = int(match.group(3)) if match.group(3) != "*" else (
