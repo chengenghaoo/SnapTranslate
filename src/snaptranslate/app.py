@@ -5,6 +5,7 @@ from __future__ import annotations
 import sys
 
 from PySide6.QtCore import QEasingCurve, QPropertyAnimation, Qt, QTimer
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
@@ -18,8 +19,39 @@ from PySide6.QtWidgets import (
 from snaptranslate.ui.main_window import MainWindow
 
 
+class StartupLogo(QWidget):
+    """Animated ribbon mark for the SnapTranslate startup lockup."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setFixedSize(88, 72)
+        self._phase = 0.0
+        self._timer = QTimer(self)
+        self._timer.setInterval(32)
+        self._timer.timeout.connect(self._advance)
+        self._timer.start()
+
+    def _advance(self) -> None:
+        self._phase = (self._phase + 0.025) % 1.0
+        self.update()
+
+    def paintEvent(self, _event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.translate(self.width() / 2, self.height() / 2)
+        painter.rotate((self._phase - 0.5) * 7.0)
+        for index, offset in enumerate((-12, 0, 12)):
+            path = QPainterPath()
+            path.moveTo(-29, offset + 15)
+            path.cubicTo(-11, offset - 27, 11, offset + 27, 29, offset - 15)
+            pen = QPen(QColor("#326bd1" if index != 1 else "#78a5f4"), 6)
+            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            painter.setPen(pen)
+            painter.drawPath(path)
+
+
 class StartupSplash(QWidget):
-    """White startup canvas that reveals a skeleton before the real window."""
+    """White canvas, animated brand lockup, then a full-window skeleton."""
 
     def __init__(self) -> None:
         super().__init__(
@@ -29,7 +61,6 @@ class StartupSplash(QWidget):
         self.setFixedSize(1180, 760)
         self.setStyleSheet("background: #ffffff;")
 
-        # Keep the base canvas pure white; only this child is faded in.
         skeleton = QWidget(self)
         skeleton.setGeometry(self.rect())
         skeleton.setStyleSheet("background: #f5f7fb;")
@@ -37,6 +68,7 @@ class StartupSplash(QWidget):
         self._skeleton_effect.setOpacity(0.0)
         skeleton.setGraphicsEffect(self._skeleton_effect)
         self._skeleton_animation: QPropertyAnimation | None = None
+        self._brand_animations: list[QPropertyAnimation] = []
 
         root = QHBoxLayout(skeleton)
         root.setContentsMargins(0, 0, 0, 0)
@@ -44,9 +76,7 @@ class StartupSplash(QWidget):
 
         sidebar = QFrame()
         sidebar.setFixedWidth(204)
-        sidebar.setStyleSheet(
-            "background:#ffffff;border-right:1px solid #e7ebf2;"
-        )
+        sidebar.setStyleSheet("background:#ffffff;border-right:1px solid #e7ebf2;")
         side = QVBoxLayout(sidebar)
         side.setContentsMargins(18, 28, 18, 22)
         side.setSpacing(18)
@@ -105,19 +135,57 @@ class StartupSplash(QWidget):
         content_layout.addWidget(footer)
         root.addWidget(content, 1)
 
-    def reveal_skeleton(self) -> None:
-        self._skeleton_animation = QPropertyAnimation(
-            self._skeleton_effect, b"opacity", self
+        # A separate centered brand layer sits above the white canvas.
+        self.brand_lockup = QWidget(self)
+        self.brand_lockup.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        lockup = QHBoxLayout(self.brand_lockup)
+        lockup.setContentsMargins(0, 0, 0, 0)
+        lockup.setSpacing(18)
+        lockup.addWidget(StartupLogo())
+        brand = QLabel("SnapTranslate")
+        brand.setStyleSheet(
+            "color:#17243a;font-size:25pt;font-weight:700;background:transparent;"
         )
-        self._skeleton_animation.setDuration(700)
-        self._skeleton_animation.setStartValue(0.0)
-        self._skeleton_animation.setEndValue(1.0)
-        self._skeleton_animation.setEasingCurve(QEasingCurve.Type.OutCubic)
-        self._skeleton_animation.start()
+        lockup.addWidget(brand)
+        self.brand_lockup.adjustSize()
+        self.brand_lockup.move(
+            (self.width() - self.brand_lockup.width()) // 2,
+            (self.height() - self.brand_lockup.height()) // 2,
+        )
+        self._brand_effect = QGraphicsOpacityEffect(self.brand_lockup)
+        self._brand_effect.setOpacity(0.0)
+        self.brand_lockup.setGraphicsEffect(self._brand_effect)
+
+    def _animate_opacity(
+        self, effect: QGraphicsOpacityEffect, start: float, end: float, duration: int
+    ) -> QPropertyAnimation:
+        animation = QPropertyAnimation(effect, b"opacity", self)
+        animation.setDuration(duration)
+        animation.setStartValue(start)
+        animation.setEndValue(end)
+        animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+        animation.start()
+        return animation
+
+    def reveal_brand(self) -> None:
+        self._brand_animations.append(
+            self._animate_opacity(self._brand_effect, 0.0, 1.0, 520)
+        )
+
+    def reveal_skeleton(self) -> None:
+        # Crossfade the centered logo/wordmark into the full-window skeleton.
+        skeleton_fade = self._animate_opacity(
+            self._skeleton_effect, 0.0, 1.0, 760
+        )
+        brand_fade = self._animate_opacity(
+            self._brand_effect, 1.0, 0.0, 420
+        )
+        self._skeleton_animation = skeleton_fade
+        self._brand_animations.append(brand_fade)
 
 
 def main() -> int:
-    """Reveal white, skeleton, then the live application while models preload."""
+    """Reveal white, brand, skeleton, then the live app while models preload."""
     app = QApplication(sys.argv)
     app.setApplicationName("SnapTranslate")
     app.setOrganizationName("SnapTranslate")
@@ -129,7 +197,7 @@ def main() -> int:
     splash.show()
     app.processEvents()
 
-    # Construct the main window only after the white startup canvas is visible.
+    # Build the main window after the white canvas has been painted.
     window = MainWindow(auto_startup=False)
     window.begin_startup()
 
@@ -148,7 +216,8 @@ def main() -> int:
         fade.start()
         fade.finished.connect(splash.close)
 
-    # 350ms pure white -> 700ms skeleton fade -> short hold -> live UI fade.
-    QTimer.singleShot(350, splash.reveal_skeleton)
-    QTimer.singleShot(1550, reveal_main_window)
+    # 250ms white -> 520ms logo fade-in -> 760ms skeleton crossfade -> app.
+    QTimer.singleShot(250, splash.reveal_brand)
+    QTimer.singleShot(1250, splash.reveal_skeleton)
+    QTimer.singleShot(2350, reveal_main_window)
     return app.exec()
