@@ -200,6 +200,7 @@ class StartupSplash(QWidget):
 def main() -> int:
     """Reveal white, brand, skeleton, then the live app while models preload."""
     app = QApplication(sys.argv)
+    app.setStyle("Fusion")
     app.setApplicationName("SnapTranslate")
     app.setOrganizationName("SnapTranslate")
     app_icon = create_app_icon()
