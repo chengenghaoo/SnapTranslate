@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from snaptranslate.core.translation.ctranslate2_engine import CTranslate2TranslationEngine
 from snaptranslate.core.translation.engine import TranslationDirection
-from snaptranslate.core.translation.language import M2M100_LANGUAGE_NAMES, detect_source_language
+from snaptranslate.core.translation.language import M2M100_LANGUAGE_NAMES
 from snaptranslate.core.translation.m2m100_engine import M2M100TranslationEngine
 from snaptranslate.core.translation.translation_model_manager import TranslationModelManager
 
@@ -98,8 +97,6 @@ class ModelBasedTranslationEngine:
         if spec.runtime == "ctranslate2-m2m100":
             package = self.manager._target_dir(spec, self.model_root)
             engine = M2M100TranslationEngine(package)
-        elif spec.runtime == "ctranslate2-marian":
-            engine = CTranslate2TranslationEngine(self.model_root)
         else:
             raise RuntimeError(f"暂不支持模型运行时：{spec.runtime}")
         self._engine = engine
@@ -111,21 +108,12 @@ class ModelBasedTranslationEngine:
         if not self.is_model_installed:
             return "当前翻译模型尚未安装，已跳过预加载"
         spec = self._specs[self._selected_model_id]
-        if spec.runtime == "ctranslate2-m2m100":
-            self._active_engine().initialize()
-            return f"{spec.label} 已加载到内存"
-        return f"{spec.label} 按语言方向按需加载，首次翻译时初始化"
+        if spec.runtime != "ctranslate2-m2m100":
+            raise RuntimeError(f"暂不支持模型运行时：{spec.runtime}")
+        self._active_engine().initialize()
+        return f"{spec.label} 已加载到内存"
 
     def translate(self, text: str, source: str, target: str) -> str:
-        spec = self._specs.get(self._selected_model_id)
-        if spec is not None and spec.runtime == "ctranslate2-marian":
-            detected_source = detect_source_language(text) if source == "auto" else source
-            if (detected_source, target) != (spec.source, spec.target):
-                raise RuntimeError(
-                    f"当前选择的模型只支持 {spec.source} → {spec.target}，"
-                    f"当前请求为 {detected_source} → {target}。"
-                )
-            source = detected_source
         return self._active_engine().translate(text, source, target)
 
     def available_directions(self) -> set[TranslationDirection]:
@@ -139,4 +127,4 @@ class ModelBasedTranslationEngine:
                 for target in M2M100_LANGUAGE_NAMES
                 if source != target
             }
-        return {(spec.source, spec.target)}
+        return set()

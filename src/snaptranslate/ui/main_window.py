@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (
 
 from snaptranslate.core.capture.screen_capture import capture_region
 from snaptranslate.core.ocr.paddle_ocr_engine import PaddleOCREngine
-from snaptranslate.core.translation.argos_engine import LANGUAGES
+from snaptranslate.core.translation.language import LANGUAGES
 from snaptranslate.core.translation.model_based_engine import ModelBasedTranslationEngine
 from snaptranslate.ui.global_hotkey import GlobalHotkey
 from snaptranslate.ui.branding import StartupLogo, create_app_icon
