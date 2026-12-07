@@ -172,6 +172,7 @@ class MainWindow(QMainWindow):
 
         central = QWidget()
         central.setObjectName("centralWidget")
+        central.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         root = QHBoxLayout(central)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
