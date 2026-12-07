@@ -8,6 +8,7 @@ import os
 import re
 import shutil
 import tempfile
+import urllib.error
 import urllib.request
 import zipfile
 from dataclasses import dataclass
@@ -236,7 +237,27 @@ class TranslationModelManager:
         if offset:
             headers["Range"] = f"bytes={offset}-"
         request = urllib.request.Request(spec.archive_url, headers=headers, method="GET")
-        with self._opener(request, timeout=60) as response:
+        try:
+            response_context = self._opener(request, timeout=60)
+        except urllib.error.HTTPError as exc:
+            if exc.code != 416 or not offset:
+                raise
+            exc.close()
+            digest = hashlib.sha256()
+            with destination.open("rb") as existing:
+                for chunk in iter(lambda: existing.read(_CHUNK_SIZE), b""):
+                    digest.update(chunk)
+            if (
+                digest.hexdigest() == spec.archive_sha256
+                and (spec.archive_size is None or offset == spec.archive_size)
+            ):
+                if progress is not None:
+                    progress(offset, spec.archive_size or offset)
+                return
+            destination.unlink(missing_ok=True)
+            return self._download(spec, destination, progress, cancel_token)
+
+        with response_context as response:
             status = getattr(response, "status", None)
             if status is None:
                 getcode = getattr(response, "getcode", None)
@@ -245,8 +266,15 @@ class TranslationModelManager:
             if status == 206:
                 content_range = response.headers.get("Content-Range", "")
                 match = re.fullmatch(r"bytes (\d+)-(\d+)/(\d+|\*)", content_range.strip())
-                if not match or int(match.group(1)) != offset:
-                    raise ValueError("模型服务器返回了无效的断点续传范围，已停止下载以保护文件完整性")
+                if (
+                    not match
+                    or int(match.group(1)) != offset
+                    or int(match.group(2)) < int(match.group(1))
+                ):
+                    destination.unlink(missing_ok=True)
+                    raise ValueError(
+                        "模型服务器返回了无效的断点续传范围，已清除临时文件；再次下载会从头开始"
+                    )
                 total = int(match.group(3)) if match.group(3) != "*" else (
                     spec.archive_size or 0
                 )
