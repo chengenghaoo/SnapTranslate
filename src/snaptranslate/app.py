@@ -9,9 +9,9 @@ from PySide6.QtWidgets import (
     QApplication,
     QFrame,
     QLabel,
+    QGraphicsOpacityEffect,
     QProgressBar,
     QVBoxLayout,
-    QGraphicsOpacityEffect,
     QWidget,
 )
 
@@ -135,7 +135,6 @@ def main() -> int:
 
     def reveal_main_window() -> None:
         splash.close()
-        window.setWindowOpacity(0.0)
         window.show()
         effect = QGraphicsOpacityEffect(window)
         window.setGraphicsEffect(effect)
