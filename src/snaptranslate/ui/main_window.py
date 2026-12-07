@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QKeySequenceEdit,
     QListWidget,
     QListWidgetItem,
     QMainWindow,
@@ -669,8 +670,10 @@ class MainWindow(QMainWindow):
         hotkey_panel, hotkey_layout = self._panel("全局截图快捷键", "设置一个全局组合键，随时框选屏幕上的文字。")
         hint = QLabel("即使软件在后台运行，也可以使用快捷键快速框选屏幕。")
         hint.setObjectName("muted")
-        self.hotkey_input = QLineEdit(self._saved_hotkey())
+        self.hotkey_input = QKeySequenceEdit(QKeySequence(self._saved_hotkey()))
+        self.hotkey_input.setMaximumSequenceLength(1)
         self.hotkey_input.setMaximumWidth(280)
+        self.hotkey_input.setToolTip("点击后直接按下要设置的组合键")
         save_button = QPushButton("保存快捷键")
         save_button.clicked.connect(self.save_hotkey)
         hotkey_row = QHBoxLayout()
@@ -679,7 +682,7 @@ class MainWindow(QMainWindow):
         hotkey_row.addStretch()
         hotkey_layout.addWidget(hint)
         hotkey_layout.addLayout(hotkey_row)
-        hotkey_example = QLabel("示例：Ctrl+Shift+S")
+        hotkey_example = QLabel("点击输入框后直接按下组合键，例如 Ctrl + Shift + S")
         hotkey_example.setObjectName("muted")
         hotkey_layout.addWidget(hotkey_example)
         layout.addWidget(hotkey_panel)
@@ -886,8 +889,13 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(f"全局快捷键不可用：{exc}", 10000)
 
     def save_hotkey(self) -> None:
-        shortcut = self.hotkey_input.text().strip()
+        shortcut = self.hotkey_input.keySequence().toString(
+            QKeySequence.SequenceFormat.PortableText
+        ).strip()
         old_hotkey = self._hotkey
+        if shortcut == self._saved_hotkey():
+            self.statusBar().showMessage("当前快捷键没有变化。", 3000)
+            return
         try:
             candidate = GlobalHotkey(shortcut)
         except (RuntimeError, ValueError, OSError) as exc:
