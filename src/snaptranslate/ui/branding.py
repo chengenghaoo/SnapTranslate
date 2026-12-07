@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import QWidget
 
@@ -29,19 +29,9 @@ class StartupLogo(QWidget):
     def __init__(self, parent: QWidget | None = None, size: tuple[int, int] = (88, 72)) -> None:
         super().__init__(parent)
         self.setFixedSize(*size)
-        self._phase = 0.0
-        self._timer = QTimer(self)
-        self._timer.setInterval(32)
-        self._timer.timeout.connect(self._advance)
-        self._timer.start()
-
-    def _advance(self) -> None:
-        self._phase = (self._phase + 0.025) % 1.0
-        self.update()
-
     def paintEvent(self, _event) -> None:
         painter = QPainter(self)
-        _draw_ribbon(painter, self.width(), self.height(), self._phase)
+        _draw_ribbon(painter, self.width(), self.height())
 
 
 def create_app_icon() -> QIcon:
