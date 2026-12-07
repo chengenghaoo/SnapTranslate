@@ -180,6 +180,41 @@ def build_stylesheet(tokens: dict[str, str] | None = None) -> str:
         text-align: center;
     }}
     QProgressBar::chunk {{ background: {t['accent']}; border-radius: 1px; }}
+    #keycap {{
+        background: {t['accent_soft']};
+        color: {t['accent_pressed']};
+        border: 1px solid #E8C7B2;
+        border-radius: 4px;
+        padding: 3px 7px;
+        font-family: "Cascadia Mono", "Consolas";
+        font-size: 8.5pt;
+    }}
+    #emptyState {{ color: {t['muted']}; font-size: 10pt; }}
+    #charCount {{ color: {t['muted']}; font-size: 8.5pt; }}
+    #swapButton {{
+        background: {t['surface']};
+        color: {t['secondary']};
+        border: 1px solid {t['border']};
+        border-radius: 16px;
+        padding: 0;
+        font-size: 14pt;
+    }}
+    #swapButton:hover {{ color: {t['accent']}; border-color: {t['accent']}; }}
+    #swapButton:disabled {{ color: {t['disabled_fg']}; background: {t['disabled_bg']}; }}
+    #statusPill {{
+        background: {t['disabled_bg']};
+        color: {t['muted']};
+        border-radius: 11px;
+        padding: 3px 10px;
+        font-size: 8.5pt;
+    }}
+    #statusPill[status="processing"] {{ background: {t['accent_soft']}; color: {t['accent']}; }}
+    #statusPill[status="success"] {{ background: {t['success_soft']}; color: {t['success']}; }}
+    #statusPill[status="failed"] {{ background: {t['danger_soft']}; color: {t['danger']}; }}
+    #pipelineStep {{ color: {t['muted']}; font-size: 8.5pt; }}
+    #pipelineStep[status="running"] {{ color: {t['accent']}; font-weight: 700; }}
+    #pipelineStep[status="done"] {{ color: {t['success']}; font-weight: 700; }}
+    #pipelineStep[status="failed"] {{ color: {t['danger']}; font-weight: 700; }}
     QMessageBox {{ background: {t['page']}; }}
     QMessageBox QLabel {{ color: {t['text']}; background: transparent; }}
     """
