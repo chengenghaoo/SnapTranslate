@@ -29,6 +29,22 @@ class OCRPreloadWorker(QObject):
             self.failed.emit(str(exc))
 
 
+class TranslationPreloadWorker(QObject):
+    ready = Signal(str)
+    failed = Signal(str)
+
+    def __init__(self, engine) -> None:
+        super().__init__()
+        self.engine = engine
+
+    @Slot()
+    def run(self) -> None:
+        try:
+            self.ready.emit(self.engine.initialize())
+        except Exception as exc:
+            self.failed.emit(str(exc))
+
+
 class ScreenshotTranslationWorker(QObject):
     ocr_finished = Signal(str)
     translation_finished = Signal(str)
