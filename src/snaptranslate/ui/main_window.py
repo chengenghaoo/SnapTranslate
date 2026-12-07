@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QThread, QSettings, QStandardPaths, Qt
+from PySide6.QtCore import QObject, QThread, QSettings, QStandardPaths, Qt, Signal
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
@@ -33,13 +33,17 @@ from snaptranslate.ui.translation_worker import (
     OCRPreloadWorker,
     ScreenshotTranslationWorker,
     TextTranslationWorker,
+    TranslationPreloadWorker,
 )
 
 
 class MainWindow(QMainWindow):
     """SnapTranslate desktop shell and offline translation workflow."""
 
-    def __init__(self) -> None:
+    startup_progress = Signal(str)
+    startup_finished = Signal()
+
+    def __init__(self, auto_startup: bool = True) -> None:
         super().__init__()
         self.setWindowTitle("SnapTranslate")
         self.resize(1180, 760)
@@ -67,6 +71,9 @@ class MainWindow(QMainWindow):
         self._ocr_preload_worker: OCRPreloadWorker | None = None
         self._ocr_preloading = False
         self._ocr_preload_ready = False
+        self._translation_preload_thread: QThread | None = None
+        self._translation_preload_worker: TranslationPreloadWorker | None = None
+        self._startup_pending = False
         self._worker: ScreenshotTranslationWorker | TextTranslationWorker | None = None
         self._model_thread: QThread | None = None
         self._model_worker: ModelManagementWorker | None = None
@@ -124,7 +131,8 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage("就绪 · 截图和翻译均在本机处理")
         self._register_global_hotkey(self._saved_hotkey())
         self._refresh_translation_status()
-        self._start_ocr_preload()
+        if auto_startup:
+            self.begin_startup()
 
     @staticmethod
     def _stylesheet() -> str:
@@ -560,6 +568,15 @@ class MainWindow(QMainWindow):
             old_hotkey.close()
         self.statusBar().showMessage(f"已保存全局截图快捷键：{shortcut}", 5000)
 
+    def begin_startup(self) -> None:
+        """Run OCR and translation initialization sequentially in background threads."""
+        if self._startup_pending:
+            return
+        self._startup_pending = True
+        self.startup_progress.emit("正在初始化 OCR 识别引擎…")
+        self.workflow_status.setText("正在初始化 OCR 识别引擎…")
+        self._start_ocr_preload()
+
     def _start_ocr_preload(self) -> None:
         """Initialize PaddleOCR in the background after the UI is ready."""
         if self._ocr_preload_thread is not None:
@@ -575,6 +592,7 @@ class MainWindow(QMainWindow):
         worker.failed.connect(self._on_ocr_preload_failed)
         worker.ready.connect(thread.quit)
         worker.failed.connect(thread.quit)
+        thread.finished.connect(worker.deleteLater)
         thread.finished.connect(self._on_ocr_preload_thread_finished)
         self._ocr_preload_thread = thread
         self._ocr_preload_worker = worker
@@ -583,24 +601,75 @@ class MainWindow(QMainWindow):
     def _on_ocr_preload_progress(self, message: str) -> None:
         self.ocr_model_status.setText(f"OCR：{message}")
         self.statusBar().showMessage(message)
+        self.startup_progress.emit(message)
 
     def _on_ocr_preload_ready(self) -> None:
         self._ocr_preloading = False
         self._ocr_preload_ready = True
         self.ocr_model_status.setText("OCR：模型已就绪")
-        self.workflow_status.setText("准备就绪 · OCR 模型已在后台加载")
+        self.workflow_status.setText("OCR 模型已就绪，正在准备翻译模型…")
         self.statusBar().showMessage("OCR 模型已就绪", 4000)
+        self.startup_progress.emit("OCR 已就绪，正在加载本地翻译模型…")
+        self._start_translation_preload()
 
     def _on_ocr_preload_failed(self, message: str) -> None:
         self._ocr_preloading = False
         self.ocr_model_status.setText(f"OCR：后台初始化失败（首次截图时会重试）")
         self.statusBar().showMessage(f"OCR 初始化失败：{message}", 10000)
+        self.startup_progress.emit("OCR 初始化未完成，正在继续准备翻译模型…")
+        self._start_translation_preload()
 
     def _on_ocr_preload_thread_finished(self) -> None:
         self._ocr_preload_worker = None
         self._ocr_preload_thread = None
 
+    def _start_translation_preload(self) -> None:
+        if self._translation_preload_thread is not None:
+            return
+        self.translation_model_status.setText("翻译：正在后台初始化当前模型…")
+        thread = QThread(self)
+        worker = TranslationPreloadWorker(self.translation_engine)
+        worker.moveToThread(thread)
+        thread.started.connect(worker.run)
+        worker.ready.connect(self._on_translation_preload_ready)
+        worker.failed.connect(self._on_translation_preload_failed)
+        worker.ready.connect(thread.quit)
+        worker.failed.connect(thread.quit)
+        thread.finished.connect(worker.deleteLater)
+        thread.finished.connect(self._on_translation_preload_thread_finished)
+        thread.finished.connect(thread.deleteLater)
+        self._translation_preload_thread = thread
+        self._translation_preload_worker = worker
+        thread.start()
+
+    def _on_translation_preload_ready(self, message: str) -> None:
+        self.translation_model_status.setText(f"翻译：{message}")
+        self.startup_progress.emit(message)
+        self._finish_startup()
+
+    def _on_translation_preload_failed(self, message: str) -> None:
+        self.translation_model_status.setText(f"翻译：预加载失败，首次翻译时重试（{message}）")
+        self.statusBar().showMessage(f"翻译模型初始化失败：{message}", 10000)
+        self.startup_progress.emit("翻译模型预加载失败，首次翻译时会重试")
+        self._finish_startup()
+
+    def _on_translation_preload_thread_finished(self) -> None:
+        self._translation_preload_worker = None
+        self._translation_preload_thread = None
+
+    def _finish_startup(self) -> None:
+        if not self._startup_pending:
+            return
+        self._startup_pending = False
+        self.workflow_status.setText("准备就绪 · OCR 与翻译环境已检查")
+        self.statusBar().showMessage("SnapTranslate 已准备就绪", 4000)
+        self.startup_progress.emit("启动完成")
+        self.startup_finished.emit()
+
     def start_screenshot(self) -> None:
+        if self._startup_pending:
+            self.statusBar().showMessage("程序仍在初始化，请稍候…", 3000)
+            return
         if self._ocr_preloading:
             self.statusBar().showMessage("OCR 模型正在后台初始化，请稍后再截图", 3000)
             return
@@ -804,4 +873,7 @@ class MainWindow(QMainWindow):
         if self._ocr_preload_thread is not None and self._ocr_preload_thread.isRunning():
             self._ocr_preload_thread.quit()
             self._ocr_preload_thread.wait()
+        if self._translation_preload_thread is not None and self._translation_preload_thread.isRunning():
+            self._translation_preload_thread.quit()
+            self._translation_preload_thread.wait()
         super().closeEvent(event)
