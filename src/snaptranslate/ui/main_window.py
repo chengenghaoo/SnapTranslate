@@ -6,6 +6,7 @@ from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QThread, QSettings, QStandardPaths, Qt, Signal
+from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
@@ -32,6 +33,7 @@ from snaptranslate.core.translation.model_based_engine import ModelBasedTranslat
 from snaptranslate.ui.global_hotkey import GlobalHotkey
 from snaptranslate.ui.branding import StartupLogo, create_app_icon
 from snaptranslate.ui.screenshot_overlay import ScreenshotOverlay
+from snaptranslate.ui.theme import build_stylesheet
 from snaptranslate.ui.translation_worker import (
     ModelManagementWorker,
     OCRPreloadWorker,
@@ -99,9 +101,9 @@ class MainWindow(QMainWindow):
 
         sidebar = QFrame()
         sidebar.setObjectName("sidebar")
-        sidebar.setFixedWidth(204)
+        sidebar.setFixedWidth(216)
         side = QVBoxLayout(sidebar)
-        side.setContentsMargins(18, 24, 18, 18)
+        side.setContentsMargins(20, 24, 20, 18)
         side.setSpacing(8)
 
         brand_row = QWidget()
@@ -109,13 +111,17 @@ class MainWindow(QMainWindow):
         brand_layout.setContentsMargins(0, 0, 0, 0)
         brand_layout.setSpacing(9)
         brand_layout.addWidget(StartupLogo(size=(34, 28)))
-        brand = QLabel("SnapTranslate")
+        brand = QLabel('<span style="color:#E6E8EB">Snap</span><span style="color:#C2410C">Translate</span>')
+        brand.setTextFormat(Qt.TextFormat.RichText)
         brand.setObjectName("brand")
         brand_layout.addWidget(brand)
         brand_layout.addStretch()
         side.addWidget(brand_row)
         tagline = QLabel("OFFLINE TRANSLATOR")
         tagline.setObjectName("tagline")
+        tagline_font = QFont(tagline.font())
+        tagline_font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 1.2)
+        tagline.setFont(tagline_font)
         side.addWidget(tagline)
         side.addSpacing(28)
 
@@ -132,18 +138,20 @@ class MainWindow(QMainWindow):
         self._nav_buttons[0].setChecked(True)
         side.addStretch()
 
-        local_badge = QLabel("●  本地处理 · 不上传")
-        local_badge.setObjectName("localBadge")
-        side.addWidget(local_badge)
+                self.local_badge = QLabel("●  离线可用\n翻译模型状态检查中…")
+        self.local_badge.setObjectName("localBadge")
+        self.local_badge.setWordWrap(True)
+        side.addWidget(self.local_badge)
 
         central = QWidget()
+        central.setObjectName("centralWidget")
         root = QHBoxLayout(central)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
         root.addWidget(sidebar)
         root.addWidget(self.pages, 1)
         self.setCentralWidget(central)
-        self.setStyleSheet(self._stylesheet())
+        self.setStyleSheet(build_stylesheet())
         self.statusBar().showMessage("就绪 · 截图和翻译均在本机处理")
         self._register_global_hotkey(self._saved_hotkey())
         self._refresh_translation_status()
@@ -152,28 +160,7 @@ class MainWindow(QMainWindow):
 
     @staticmethod
     def _stylesheet() -> str:
-        return """
-        QMainWindow, QWidget { background: #f5f7fb; color: #202938; font-family: "Microsoft YaHei UI"; font-size: 10pt; }
-        #sidebar { background: #ffffff; border-right: 1px solid #e7ebf2; }
-        #brand { color: #17243a; font-size: 21pt; font-weight: 700; }
-        #tagline { color: #8b96a8; font-size: 8pt; letter-spacing: 1px; }
-        #navButton { text-align: left; padding: 12px 14px; border: 0; border-radius: 9px; color: #667085; background: transparent; }
-        #navButton:hover { background: #f3f6fb; color: #243b60; }
-        #navButton:checked { background: #eaf1ff; color: #285fbd; font-weight: 600; }
-        #localBadge { color: #24845a; background: #eaf7f0; border-radius: 8px; padding: 9px; font-size: 8pt; }
-        #pageTitle { font-size: 23pt; font-weight: 700; color: #17243a; }
-        #subtitle { color: #7c8798; }
-        #panel { background: #ffffff; border: 1px solid #e7ebf2; border-radius: 12px; }
-        #panelTitle { font-size: 10pt; font-weight: 600; color: #344054; }
-        #muted { color: #8993a3; font-size: 9pt; }
-        QPlainTextEdit { background: #fbfcfe; border: 1px solid #e6eaf0; border-radius: 8px; padding: 12px; selection-background-color: #cfe0ff; }
-        QComboBox, QLineEdit { background: #ffffff; border: 1px solid #dfe5ee; border-radius: 7px; padding: 8px 10px; min-height: 20px; }
-        QPushButton { background: #ffffff; border: 1px solid #dfe5ee; border-radius: 8px; padding: 9px 14px; }
-        QPushButton:hover { background: #f1f5fb; }
-        #primaryButton { background: #326bd1; color: white; border: 0; font-weight: 600; padding: 11px 18px; }
-        #primaryButton:hover { background: #285bb6; }
-        #statusHint { color: #718096; padding: 5px 2px; }
-        """
+        return build_stylesheet()
 
     def _panel(self, title: str, subtitle: str = "") -> tuple[QFrame, QVBoxLayout]:
         panel = QFrame()
@@ -952,6 +939,11 @@ class MainWindow(QMainWindow):
             )
         self.translation_model_status.setText(f"翻译：{detail}")
         self.text_translation_status.setText(detail)
+        if hasattr(self, "local_badge"):
+            if self.translation_engine.is_model_installed:
+                self.local_badge.setText("●  离线可用\\n翻译模型已安装 · 本地处理")
+            else:
+                self.local_badge.setText("●  未安装翻译模型\\n安装模型后即可离线翻译")
         if hasattr(self, "model_active_status"):
             self.model_active_status.setText(detail)
 
