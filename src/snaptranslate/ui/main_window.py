@@ -581,9 +581,13 @@ class MainWindow(QMainWindow):
             "历史记录", "仅显示当前程序运行期间的任务，关闭程序后自动清空。"
         ))
         panel, panel_layout = self._panel("最近任务")
-        self.recent_tasks_empty = QLabel("本次会话还没有完成的翻译任务。")
-        self.recent_tasks_empty.setObjectName("muted")
+        self.recent_tasks_empty = QLabel(
+            "◷\n\n还没有历史记录\n本次会话完成的翻译任务会显示在这里，关闭程序后自动清空。"
+        )
+        self.recent_tasks_empty.setObjectName("emptyState")
+        self.recent_tasks_empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.recent_tasks_empty.setWordWrap(True)
+        self.recent_tasks_empty.setMinimumHeight(220)
         panel_layout.addWidget(self.recent_tasks_empty)
         self.recent_tasks_list = QListWidget()
         self.recent_tasks_list.currentItemChanged.connect(
@@ -595,6 +599,7 @@ class MainWindow(QMainWindow):
         self.recent_task_detail.setReadOnly(True)
         self.recent_task_detail.setPlaceholderText("选择一条最近任务，查看原文和译文。")
         self.recent_task_detail.setMinimumHeight(180)
+        self.recent_task_detail.hide()
         panel_layout.addWidget(self.recent_task_detail)
         layout.addWidget(panel, 1)
         return page
@@ -624,6 +629,7 @@ class MainWindow(QMainWindow):
         self._recent_tasks.insert(0, task)
         self.recent_tasks_empty.hide()
         self.recent_tasks_list.show()
+        self.recent_task_detail.show()
         preview = " ".join(original.split())
         if len(preview) > 56:
             preview = preview[:56] + "…"
@@ -659,7 +665,7 @@ class MainWindow(QMainWindow):
         layout.setSpacing(16)
         layout.addLayout(self._page_header("设置", "管理快捷键与本地模型状态。"))
 
-        hotkey_panel, hotkey_layout = self._panel("全局截图快捷键")
+        hotkey_panel, hotkey_layout = self._panel("全局截图快捷键", "设置一个全局组合键，随时框选屏幕上的文字。")
         hint = QLabel("即使软件在后台运行，也可以使用快捷键快速框选屏幕。")
         hint.setObjectName("muted")
         self.hotkey_input = QLineEdit(self._saved_hotkey())
@@ -677,7 +683,7 @@ class MainWindow(QMainWindow):
         hotkey_layout.addWidget(hotkey_example)
         layout.addWidget(hotkey_panel)
 
-        model_panel, model_layout = self._panel("本地模型")
+        model_panel, model_layout = self._panel("本地模型", "管理离线翻译模型。模型安装完成后，翻译内容不会上传到网络。")
         self.ocr_model_status = QLabel("OCR：按需加载，首次识别需要初始化模型")
         self.translation_model_status = QLabel("翻译：检查中…")
         self.ocr_model_status.setObjectName("muted")
@@ -715,7 +721,7 @@ class MainWindow(QMainWindow):
         self.model_active_status = QLabel("当前翻译模型：检查中…")
         self.model_active_status.setObjectName("muted")
         model_layout.addWidget(self.model_active_status)
-        self.model_catalog_status = QLabel("进入设置时自动读取模型状态。未安装的模型可导入匹配的 ZIP。")
+        self.model_catalog_status = QLabel("进入设置时自动读取模型状态。")
         self.model_catalog_status.setWordWrap(True)
         self.model_catalog_status.setObjectName("muted")
         model_layout.addWidget(self.model_catalog_status)
@@ -1257,6 +1263,7 @@ class MainWindow(QMainWindow):
             button.setChecked(button_index == index)
         if index == 2 and self.recent_tasks_list.count() == 0:
             self.recent_tasks_empty.show()
+            self.recent_task_detail.hide()
             self.recent_task_detail.clear()
         if index == 3 and not self._model_catalog_loaded:
             self._start_model_management("refresh")
