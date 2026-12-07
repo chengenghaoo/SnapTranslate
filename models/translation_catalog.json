@@ -47,9 +47,9 @@
       "license": "MIT",
       "runtime": "ctranslate2-m2m100",
       "is_default": false,
-      "archive_url": null,
-      "archive_sha256": null,
-      "archive_size": null
+      "archive_url": "https://github.com/chengenghaoo/SnapTranslate/releases/download/m2m100-models-v1/m2m100-1-2b-int8.zip",
+      "archive_sha256": "7107d8b903079a65fceb5e491234a313291083e851a8fba25ea0f70e6c785349",
+      "archive_size": 1258726422
     }
   ]
 }
