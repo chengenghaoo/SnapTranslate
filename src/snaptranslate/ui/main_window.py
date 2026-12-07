@@ -432,6 +432,13 @@ class MainWindow(QMainWindow):
             source.setCurrentIndex(source_index)
             target.setCurrentIndex(target_index)
 
+    def _update_text_swap_state(self, *_args) -> None:
+        automatic = self.text_source.currentData() == "auto"
+        self.text_swap_button.setEnabled(not automatic)
+        self.text_swap_button.setToolTip(
+            "源语言为自动识别时不能交换" if automatic else "交换源语言和目标语言"
+        )
+
     def _render_pipeline_steps(self) -> None:
         symbols = {"pending": "○", "running": "●", "done": "✓", "failed": "✕"}
         for label, title, state in zip(
@@ -493,6 +500,7 @@ class MainWindow(QMainWindow):
         swap_column = QVBoxLayout()
         swap_column.addStretch()
         swap_button = QPushButton("⇄")
+        self.text_swap_button = swap_button
         swap_button.setObjectName("swapButton")
         swap_button.setFixedSize(32, 32)
         swap_button.setToolTip("交换源语言和目标语言；自动识别时不可交换")
@@ -558,12 +566,16 @@ class MainWindow(QMainWindow):
         shortcut = QShortcut(QKeySequence("Ctrl+Return"), self)
         shortcut.activated.connect(self._translate_text)
         self._text_translate_shortcut = shortcut
+        self.text_source.currentIndexChanged.connect(self._update_text_swap_state)
+        self.text_target.currentIndexChanged.connect(self._update_text_swap_state)
+        self._update_text_swap_state()
         return page
 
     def _build_history_page(self) -> QWidget:
         page = QWidget()
+        page.setObjectName("page")
         layout = QVBoxLayout(page)
-        layout.setContentsMargins(30, 26, 30, 22)
+        layout.setContentsMargins(32, 28, 32, 24)
         layout.setSpacing(16)
         layout.addLayout(self._page_header(
             "历史记录", "仅显示当前程序运行期间的任务，关闭程序后自动清空。"
@@ -641,6 +653,7 @@ class MainWindow(QMainWindow):
 
     def _build_settings_page(self) -> QWidget:
         page = QWidget()
+        page.setObjectName("page")
         layout = QVBoxLayout(page)
         layout.setContentsMargins(30, 26, 30, 22)
         layout.setSpacing(16)
@@ -659,6 +672,9 @@ class MainWindow(QMainWindow):
         hotkey_row.addStretch()
         hotkey_layout.addWidget(hint)
         hotkey_layout.addLayout(hotkey_row)
+        hotkey_example = QLabel("示例：Ctrl+Shift+S")
+        hotkey_example.setObjectName("muted")
+        hotkey_layout.addWidget(hotkey_example)
         layout.addWidget(hotkey_panel)
 
         model_panel, model_layout = self._panel("本地模型")
@@ -666,6 +682,7 @@ class MainWindow(QMainWindow):
         self.translation_model_status = QLabel("翻译：检查中…")
         self.ocr_model_status.setObjectName("muted")
         self.translation_model_status.setObjectName("muted")
+        model_layout.addWidget(self.ocr_model_status)
         model_layout.addWidget(self.translation_model_status)
 
         self.model_direction_combo = QComboBox()
@@ -702,6 +719,10 @@ class MainWindow(QMainWindow):
         self.model_catalog_status.setWordWrap(True)
         self.model_catalog_status.setObjectName("muted")
         model_layout.addWidget(self.model_catalog_status)
+        model_hint = QLabel("模型目录刷新和下载需要网络；模型安装完成后，翻译过程可完全离线运行。")
+        model_hint.setObjectName("muted")
+        model_hint.setWordWrap(True)
+        model_layout.addWidget(model_hint)
         layout.addWidget(model_panel)
         layout.addStretch()
         return page
@@ -869,6 +890,7 @@ class MainWindow(QMainWindow):
         self._hotkey = candidate
         self.settings.setValue("shortcuts/screenshot", shortcut)
         self.settings.sync()
+        self._refresh_hotkey_display()
         if old_hotkey is not None:
             old_hotkey.close()
         self.statusBar().showMessage(f"已保存全局截图快捷键：{shortcut}", 5000)
@@ -1017,7 +1039,11 @@ class MainWindow(QMainWindow):
         self.translate_again_button.setEnabled(False)
         self.ocr_output.clear()
         self.translation_output.clear()
-        self.translation_hint.setText("处理中…")
+        self._pipeline_states = ["done", "running", "pending"]
+        self._render_pipeline_steps()
+        self.capture_busy.show()
+        self._set_status_pill(self.translation_hint, "正在识别截图文字…", "processing")
+        self._current_pipeline_step = 1
         thread = QThread(self)
         worker = ScreenshotTranslationWorker(
             image_path,
@@ -1074,7 +1100,10 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage("请等待当前任务完成", 2500)
             return
         output.clear()
-        status.setText("正在本地翻译…")
+        if status.objectName() == "statusPill":
+            self._set_status_pill(status, "正在本地翻译…", "processing")
+        else:
+            status.setText("正在本地翻译…")
         self._active_text_output = output
         self._active_text_status = status
         self._active_task = {
@@ -1098,6 +1127,7 @@ class MainWindow(QMainWindow):
         thread.started.connect(worker.run)
         if isinstance(worker, ScreenshotTranslationWorker):
             worker.ocr_finished.connect(self.ocr_output.setPlainText)
+            worker.ocr_finished.connect(self._on_screenshot_ocr_step_finished)
             worker.translation_finished.connect(self.translation_output.setPlainText)
             worker.progress.connect(self._on_screenshot_progress)
             worker.translation_finished.connect(self._on_screenshot_translation_finished)
@@ -1121,7 +1151,10 @@ class MainWindow(QMainWindow):
         if self._active_text_output is not None:
             self._active_text_output.setPlainText(text)
         if self._active_text_status is not None:
-            self._active_text_status.setText("翻译完成")
+            if self._active_text_status.objectName() == "statusPill":
+                self._set_status_pill(self._active_text_status, "翻译完成", "success")
+            else:
+                self._active_text_status.setText("翻译完成")
         if self._active_task is not None:
             self._record_recent_task(
                 self._active_task["type"],
@@ -1134,12 +1167,25 @@ class MainWindow(QMainWindow):
 
     def _on_text_translation_failed(self, message: str) -> None:
         if self._active_text_status is not None:
-            self._active_text_status.setText(f"翻译失败：{message}")
+            if self._active_text_status.objectName() == "statusPill":
+                self._set_status_pill(self._active_text_status, f"翻译失败：{message}", "failed")
+            else:
+                self._active_text_status.setText(f"翻译失败：{message}")
         self._active_task = None
+
+    def _on_screenshot_ocr_step_finished(self, _text: str) -> None:
+        self._pipeline_states = ["done", "done", "running"]
+        self._current_pipeline_step = 2
+        self._render_pipeline_steps()
+        self._set_status_pill(self.translation_hint, "正在翻译…", "processing")
 
     def _on_screenshot_translation_finished(self, text: str) -> None:
         message = "翻译完成" if text else "没有识别到可翻译文字"
-        self.translation_hint.setText(message)
+        self._pipeline_states = ["done", "done", "done"]
+        self._render_pipeline_steps()
+        self._set_status_pill(
+            self.translation_hint, message, "success" if text else "idle"
+        )
         self.workflow_status.setText(message)
         if text and self._active_task is not None:
             self._record_recent_task(
@@ -1153,17 +1199,22 @@ class MainWindow(QMainWindow):
 
     def _on_screenshot_progress(self, message: str) -> None:
         self.workflow_status.setText(message)
-        self.translation_hint.setText(message)
 
     def _on_screenshot_failed(self, message: str) -> None:
-        self.translation_hint.setText(f"翻译/识别失败：{message}")
-        self.workflow_status.setText("任务未完成")
+        if hasattr(self, "_pipeline_states"):
+            failed_step = min(getattr(self, "_current_pipeline_step", 1), 2)
+            self._pipeline_states[failed_step] = "failed"
+            self._render_pipeline_steps()
+        self._set_status_pill(self.translation_hint, f"翻译/识别失败：{message}", "failed")
+        self.workflow_status.setText(f"任务未完成：{message}")
         self._active_task = None
 
     def _on_worker_error(self, message: str) -> None:
         self.statusBar().showMessage(message, 10000)
 
     def _on_worker_thread_finished(self) -> None:
+        if hasattr(self, "capture_busy"):
+            self.capture_busy.hide()
         self.capture_button.setEnabled(True)
         self.translate_again_button.setEnabled(True)
         if getattr(self, "_active_button", None) is not None:
@@ -1188,7 +1239,6 @@ class MainWindow(QMainWindow):
                 "请在设置中导入或安装模型包；翻译时不会自动联网下载。"
             )
         self.translation_model_status.setText(f"翻译：{detail}")
-        self.text_translation_status.setText(detail)
         if hasattr(self, "local_badge"):
             if self.translation_engine.is_model_installed:
                 self.local_badge.setText("●  离线可用\n翻译模型已安装 · 本地处理")
