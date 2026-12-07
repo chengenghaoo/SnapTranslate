@@ -667,11 +667,11 @@ class MainWindow(QMainWindow):
         self.startup_finished.emit()
 
     def start_screenshot(self) -> None:
-        if self._startup_pending:
-            self.statusBar().showMessage("程序仍在初始化，请稍候…", 3000)
-            return
         if self._ocr_preloading:
             self.statusBar().showMessage("OCR 模型正在后台初始化，请稍后再截图", 3000)
+            return
+        if self._translation_preload_thread is not None and self._translation_preload_thread.isRunning():
+            self.statusBar().showMessage("翻译模型正在后台初始化，请稍后再截图", 3000)
             return
         if self._overlay is not None:
             return
@@ -756,6 +756,10 @@ class MainWindow(QMainWindow):
         self, text: str, source: str, target: str,
         output: QPlainTextEdit, status: QLabel, button: QPushButton,
     ) -> None:
+        if self._translation_preload_thread is not None and self._translation_preload_thread.isRunning():
+            status.setText("翻译模型正在后台初始化，请稍后重试")
+            self.statusBar().showMessage("翻译模型正在后台初始化，请稍后重试", 3000)
+            return
         if self._worker_thread is not None and self._worker_thread.isRunning():
             self.statusBar().showMessage("请等待当前任务完成", 2500)
             return
