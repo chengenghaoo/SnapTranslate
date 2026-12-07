@@ -27,6 +27,7 @@ from snaptranslate.core.ocr.paddle_ocr_engine import PaddleOCREngine
 from snaptranslate.core.translation.argos_engine import LANGUAGES
 from snaptranslate.core.translation.model_based_engine import ModelBasedTranslationEngine
 from snaptranslate.ui.global_hotkey import GlobalHotkey
+from snaptranslate.ui.branding import StartupLogo, create_app_icon
 from snaptranslate.ui.screenshot_overlay import ScreenshotOverlay
 from snaptranslate.ui.translation_worker import (
     ModelManagementWorker,
@@ -46,6 +47,7 @@ class MainWindow(QMainWindow):
     def __init__(self, auto_startup: bool = True) -> None:
         super().__init__()
         self.setWindowTitle("SnapTranslate")
+        self.setWindowIcon(create_app_icon())
         self.resize(1180, 760)
         self.setMinimumSize(900, 620)
 
@@ -95,9 +97,16 @@ class MainWindow(QMainWindow):
         side.setContentsMargins(18, 24, 18, 18)
         side.setSpacing(8)
 
+        brand_row = QWidget()
+        brand_layout = QHBoxLayout(brand_row)
+        brand_layout.setContentsMargins(0, 0, 0, 0)
+        brand_layout.setSpacing(9)
+        brand_layout.addWidget(StartupLogo(size=(34, 28)))
         brand = QLabel("SnapTranslate")
         brand.setObjectName("brand")
-        side.addWidget(brand)
+        brand_layout.addWidget(brand)
+        brand_layout.addStretch()
+        side.addWidget(brand_row)
         tagline = QLabel("OFFLINE TRANSLATOR")
         tagline.setObjectName("tagline")
         side.addWidget(tagline)
