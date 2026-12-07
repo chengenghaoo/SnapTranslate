@@ -9,6 +9,8 @@ from snaptranslate.ui.global_hotkey import GlobalHotkey
         ("Ctrl+Shift+S", (0x4000 | 0x0002 | 0x0004, ord("S"))),
         ("Alt+F4", (0x4000 | 0x0001, 0x73)),
         ("Win+1", (0x4000 | 0x0008, ord("1"))),
+        ("Ctrl+Left", (0x4000 | 0x0002, 0x25)),
+        ("Alt+F12", (0x4000 | 0x0001, 0x7B)),
     ],
 )
 def test_parse_shortcut(shortcut: str, expected: tuple[int, int]) -> None:
