@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import sys
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QEasingCurve, QPropertyAnimation, Qt, QTimer
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
     QLabel,
     QProgressBar,
     QVBoxLayout,
+    QGraphicsOpacityEffect,
     QWidget,
 )
 
@@ -44,8 +45,12 @@ class StartupSplash(QWidget):
         self.detail = QLabel("首次启动需要加载本地模型，请稍候")
         self.detail.setObjectName("splashDetail")
 
+        brand.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addStretch(1)
         layout.addWidget(brand)
         layout.addWidget(subtitle)
+        layout.addStretch(1)
         layout.addSpacing(12)
         layout.addWidget(self.status)
         layout.addWidget(self.progress)
@@ -113,7 +118,7 @@ class StartupSplash(QWidget):
 
 
 def main() -> int:
-    """Create the application and show an animated splash during initialization."""
+    """Show the shell quickly while local engines continue initializing."""
     app = QApplication(sys.argv)
     app.setApplicationName("SnapTranslate")
     app.setOrganizationName("SnapTranslate")
@@ -121,10 +126,27 @@ def main() -> int:
     splash = StartupSplash()
     window = MainWindow(auto_startup=False)
     window.startup_progress.connect(splash.set_status)
-    window.startup_finished.connect(splash.close)
-    window.startup_finished.connect(window.show)
     splash.show()
+    screen = app.primaryScreen()
+    if screen is not None:
+        splash.move(screen.availableGeometry().center() - splash.rect().center())
     app.processEvents()
     window.begin_startup()
 
+    def reveal_main_window() -> None:
+        splash.close()
+        window.setWindowOpacity(0.0)
+        window.show()
+        effect = QGraphicsOpacityEffect(window)
+        window.setGraphicsEffect(effect)
+        animation = QPropertyAnimation(effect, b"opacity", window)
+        animation.setDuration(520)
+        animation.setStartValue(0.0)
+        animation.setEndValue(1.0)
+        animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+        window._startup_fade_animation = animation
+        animation.start()
+
+    # Briefly show the centered brand before fading in the main shell.
+    QTimer.singleShot(850, reveal_main_window)
     return app.exec()
