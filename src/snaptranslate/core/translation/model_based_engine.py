@@ -106,6 +106,16 @@ class ModelBasedTranslationEngine:
         self._engine_model_id = self._selected_model_id
         return engine
 
+    def initialize(self) -> str:
+        """Preload the selected installed model when its runtime supports eager loading."""
+        if not self.is_model_installed:
+            return "当前翻译模型尚未安装，已跳过预加载"
+        spec = self._specs[self._selected_model_id]
+        if spec.runtime == "ctranslate2-m2m100":
+            self._active_engine().initialize()
+            return f"{spec.label} 已加载到内存"
+        return f"{spec.label} 按语言方向按需加载，首次翻译时初始化"
+
     def translate(self, text: str, source: str, target: str) -> str:
         spec = self._specs.get(self._selected_model_id)
         if spec is not None and spec.runtime == "ctranslate2-marian":
