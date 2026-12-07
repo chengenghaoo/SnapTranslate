@@ -142,6 +142,7 @@ class MainWindow(QMainWindow):
 
         self.local_badge = QLabel("●  离线可用\n翻译模型状态检查中…")
         self.local_badge.setObjectName("localBadge")
+        self.local_badge.setTextFormat(Qt.TextFormat.RichText)
         self.local_badge.setWordWrap(True)
         side.addWidget(self.local_badge)
 
@@ -473,7 +474,7 @@ class MainWindow(QMainWindow):
         source_title.setObjectName("panelTitle")
         source_header.addWidget(source_title)
         self.text_source = self._language_selector("auto")
-        self.text_source.setMinimumWidth(132)
+        self.text_source.setMinimumWidth(104)
         source_header.addWidget(self.text_source)
         source_header.addStretch()
         clear_button = QPushButton("清空")
@@ -520,7 +521,7 @@ class MainWindow(QMainWindow):
         target_title.setObjectName("panelTitle")
         target_header.addWidget(target_title)
         self.text_target = self._target_language_selector()
-        self.text_target.setMinimumWidth(132)
+        self.text_target.setMinimumWidth(104)
         target_header.addWidget(self.text_target)
         target_header.addStretch()
         copy = QPushButton("复制译文")
@@ -1247,9 +1248,9 @@ class MainWindow(QMainWindow):
         self.translation_model_status.setText(f"翻译：{detail}")
         if hasattr(self, "local_badge"):
             if self.translation_engine.is_model_installed:
-                self.local_badge.setText("●  离线可用\n翻译模型已安装 · 本地处理")
+                self.local_badge.setText('<span style="color:#1F7A4D">●</span>  离线可用<br><span style="color:#8E959F">翻译模型已安装 · 本地处理</span>')
             else:
-                self.local_badge.setText("●  未安装翻译模型\n安装模型后即可离线翻译")
+                self.local_badge.setText('<span style="color:#8E959F">●</span>  未安装翻译模型<br><span style="color:#8E959F">安装模型后即可离线翻译</span>')
         if hasattr(self, "model_active_status"):
             self.model_active_status.setText(detail)
 
