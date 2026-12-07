@@ -15,7 +15,6 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable
 
-_REQUIRED_TOKENIZER_FILES = ("tokenizer_config.json", "vocab.json", "source.spm", "target.spm")
 _CHUNK_SIZE = 1024 * 256
 _MAX_ARCHIVE_FILES = 256
 _MAX_UNPACKED_BYTES = 2 * 1024 * 1024 * 1024
@@ -24,8 +23,6 @@ _MAX_UNPACKED_BYTES = 2 * 1024 * 1024 * 1024
 @dataclass(frozen=True, slots=True)
 class TranslationModelSpec:
     model_id: str
-    source: str
-    target: str
     label: str
     upstream_model: str
     upstream_revision: str
@@ -33,20 +30,17 @@ class TranslationModelSpec:
     archive_url: str | None
     archive_sha256: str | None
     archive_size: int | None = None
-    source_prefix: str = ""
-    runtime: str = "ctranslate2-marian"
+    runtime: str = "ctranslate2-m2m100"
     is_default: bool = False
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "TranslationModelSpec":
-        runtime = str(data.get("runtime", "ctranslate2-marian"))
+        runtime = str(data.get("runtime", "ctranslate2-m2m100"))
         required = ("model_id", "label", "upstream_model", "upstream_revision", "license")
-        if runtime == "ctranslate2-marian":
-            required += ("source", "target")
         missing = [key for key in required if not data.get(key)]
         if missing:
             raise ValueError("模型目录缺少字段：" + ", ".join(missing))
-        if runtime not in ("ctranslate2-marian", "ctranslate2-m2m100"):
+        if runtime != "ctranslate2-m2m100":
             raise ValueError(f"不支持的模型运行时：{runtime}")
         model_id = str(data["model_id"])
         if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,80}", model_id):
@@ -59,8 +53,6 @@ class TranslationModelSpec:
             raise ValueError(f"{model_id} 的 archive_size 必须大于 0")
         return cls(
             model_id=model_id,
-            source=str(data.get("source", "")),
-            target=str(data.get("target", "")),
             label=str(data["label"]),
             upstream_model=str(data["upstream_model"]),
             upstream_revision=str(data["upstream_revision"]),
@@ -68,7 +60,6 @@ class TranslationModelSpec:
             archive_url=str(data["archive_url"]) if data.get("archive_url") else None,
             archive_sha256=str(digest) if digest else None,
             archive_size=int(size) if size is not None else None,
-            source_prefix=str(data.get("source_prefix", "")),
             runtime=runtime,
             is_default=bool(data.get("is_default", False)),
         )
@@ -103,9 +94,6 @@ class TranslationModelManager:
 
     @staticmethod
     def _target_dir(spec: TranslationModelSpec, root: Path) -> Path:
-        # Keep historical Marian paths; multilingual packages use stable model IDs.
-        if spec.runtime == "ctranslate2-marian":
-            return root / f"{spec.source}-{spec.target}"
         return root / spec.model_id
 
     @staticmethod
@@ -139,25 +127,17 @@ class TranslationModelManager:
         )
         if not common_valid:
             return False
-        if spec.runtime == "ctranslate2-marian":
-            return (
-                metadata.get("source") == spec.source
-                and metadata.get("target") == spec.target
-                and metadata.get("source_prefix", "") == spec.source_prefix
-                and all((tokenizer / name).is_file() for name in _REQUIRED_TOKENIZER_FILES)
-            )
-        if spec.runtime == "ctranslate2-m2m100":
-            return (
-                metadata.get("runtime") == "CTranslate2"
-                and metadata.get("compute_type") == "int8"
-                and metadata.get("device") == "cpu"
-                and (model / "model.bin").is_file()
-                and (tokenizer / "tokenizer_config.json").is_file()
-                and (tokenizer / "vocab.json").is_file()
-                and (tokenizer / "sentencepiece.bpe.model").is_file()
-                and TranslationModelManager._verify_package_manifest(path)
-            )
-        return False
+        return (
+            spec.runtime == "ctranslate2-m2m100"
+            and metadata.get("runtime") == "CTranslate2"
+            and metadata.get("compute_type") == "int8"
+            and metadata.get("device") == "cpu"
+            and (model / "model.bin").is_file()
+            and (tokenizer / "tokenizer_config.json").is_file()
+            and (tokenizer / "vocab.json").is_file()
+            and (tokenizer / "sentencepiece.bpe.model").is_file()
+            and TranslationModelManager._verify_package_manifest(path)
+        )
 
     @staticmethod
     def _verify_package_manifest(path: Path) -> bool:
