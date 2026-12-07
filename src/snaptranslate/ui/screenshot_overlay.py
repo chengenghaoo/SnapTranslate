@@ -48,9 +48,6 @@ class ScreenshotOverlay(QWidget):
         metrics = painter.fontMetrics()
         text_width = metrics.horizontalAdvance(text)
         key_font = QFont("Cascadia Mono", 8)
-        key_width = QFont("Cascadia Mono", 8)
-        key_metrics = painter.fontMetrics()
-        key_metrics = metrics
         key_label_width = 22
         gap = 14
         total_width = text_width + gap + key_label_width + 34
