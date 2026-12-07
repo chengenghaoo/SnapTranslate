@@ -611,7 +611,7 @@ class MainWindow(QMainWindow):
         panel_layout.addWidget(self.recent_tasks_empty)
         self.recent_tasks_panel = panel
         # Keep the empty-state card compact instead of stretching it to the page height.
-        panel.setMaximumHeight(260)
+        panel.setMaximumHeight(190)
         self.recent_tasks_list = QListWidget()
         self.recent_tasks_list.currentItemChanged.connect(
             self._show_recent_task_detail
