@@ -6,7 +6,7 @@ from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QThread, QSettings, QStandardPaths, QSize, Qt, Signal, QTimer
-from PySide6.QtGui import QColor, QFont, QIcon, QKeySequence, QPainter, QPixmap, QShortcut
+from PySide6.QtGui import QAction, QColor, QFont, QIcon, QKeySequence, QPainter, QPixmap, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
@@ -21,6 +21,8 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QPushButton,
+    QMenu,
+    QSystemTrayIcon,
     QStackedWidget,
     QPlainTextEdit,
     QProgressBar,
@@ -57,6 +59,8 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle("SnapTranslate")
         self.setWindowIcon(create_app_icon())
+        self._allow_close = False
+        self._tray_icon: QSystemTrayIcon | None = None
         self.resize(1180, 760)
         self.setMinimumSize(900, 620)
 
@@ -140,19 +144,20 @@ class MainWindow(QMainWindow):
         )
         for index, (glyph, title) in enumerate(nav_items):
             button = QPushButton(title)
-            icon_pixmap = QPixmap(26, 26)
+            icon_size = 26 if glyph in {"⌖", "文A"} else 24
+            icon_pixmap = QPixmap(icon_size, icon_size)
             icon_pixmap.fill(Qt.GlobalColor.transparent)
             painter = QPainter(icon_pixmap)
             painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
             painter.setPen(QColor("#E6E8EB"))
             icon_font = QFont(button.font())
-            icon_font.setPointSize(12 if glyph == "文A" else 19)
+            icon_font.setPointSize(12 if glyph == "文A" else (19 if glyph == "⌖" else 17))
             icon_font.setBold(glyph == "文A")
             painter.setFont(icon_font)
             painter.drawText(icon_pixmap.rect(), Qt.AlignmentFlag.AlignCenter, glyph)
             painter.end()
             button.setIcon(QIcon(icon_pixmap))
-            button.setIconSize(QSize(26, 26))
+            button.setIconSize(QSize(icon_size, icon_size))
             button.setObjectName("navButton")
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.setCheckable(True)
@@ -192,6 +197,7 @@ class MainWindow(QMainWindow):
         # status card already lives inside the sidebar, so a separate QMainWindow
         # status bar would create a visually detached strip beneath it.
         self.statusBar().hide()
+        self._setup_tray_icon()
         self._register_global_hotkey(self._saved_hotkey())
         self._refresh_translation_status()
         if auto_startup:
@@ -937,22 +943,28 @@ class MainWindow(QMainWindow):
         shortcut = self.hotkey_input.keySequence().toString(
             QKeySequence.SequenceFormat.PortableText
         ).strip()
-        old_hotkey = self._hotkey
-        if shortcut == self._saved_hotkey():
+        old_shortcut = self._saved_hotkey()
+        if shortcut == old_shortcut:
             self.statusBar().showMessage("当前快捷键没有变化。", 3000)
             return
+
+        # Replace the registered key only after safely releasing the previous one.
+        old_hotkey = self._hotkey
+        if old_hotkey is not None:
+            old_hotkey.close()
+            self._hotkey = None
         try:
             candidate = GlobalHotkey(shortcut)
         except (RuntimeError, ValueError, OSError) as exc:
-            QMessageBox.warning(self, "快捷键设置失败", str(exc))
+            self._register_global_hotkey(old_shortcut)
+            QMessageBox.warning(self, "快捷键设置失败", f"{exc}\n已尝试恢复原快捷键。")
             return
+
         candidate.activated.connect(self.start_screenshot)
         self._hotkey = candidate
         self.settings.setValue("shortcuts/screenshot", shortcut)
         self.settings.sync()
         self._refresh_hotkey_display()
-        if old_hotkey is not None:
-            old_hotkey.close()
         self.statusBar().showMessage(f"已保存全局截图快捷键：{shortcut}", 5000)
 
     def begin_startup(self) -> None:
@@ -1322,17 +1334,53 @@ class MainWindow(QMainWindow):
         if index == 3 and not self._model_catalog_loaded:
             self._start_model_management("refresh")
 
+    def _setup_tray_icon(self) -> None:
+        """Create a persistent notification-area icon for background operation."""
+        if not QSystemTrayIcon.isSystemTrayAvailable():
+            self._tray_icon = None
+            return
+        tray = QSystemTrayIcon(self.windowIcon(), self)
+        tray.setToolTip("SnapTranslate · 离线翻译")
+        menu = QMenu(self)
+        show_action = QAction("打开 SnapTranslate", self)
+        show_action.triggered.connect(self._restore_from_tray)
+        exit_action = QAction("退出程序", self)
+        exit_action.triggered.connect(self._exit_from_tray)
+        menu.addAction(show_action)
+        menu.addSeparator()
+        menu.addAction(exit_action)
+        tray.setContextMenu(menu)
+        tray.activated.connect(self._on_tray_activated)
+        tray.show()
+        self._tray_icon = tray
+
+    def _on_tray_activated(self, reason: QSystemTrayIcon.ActivationReason) -> None:
+        if reason in (
+            QSystemTrayIcon.ActivationReason.Trigger,
+            QSystemTrayIcon.ActivationReason.DoubleClick,
+        ):
+            self._restore_from_tray()
+
+    def _restore_from_tray(self) -> None:
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
+    def _exit_from_tray(self) -> None:
+        self._allow_close = True
+        self.close()
+
     def closeEvent(self, event) -> None:  # noqa: N802
-        """Ask whether to keep SnapTranslate running or fully exit."""
-        if not getattr(self, "_allow_close", False):
+        """Offer to hide to the notification area or fully exit."""
+        if not self._allow_close:
             dialog = QMessageBox(self)
             dialog.setWindowTitle("关闭 SnapTranslate")
             dialog.setText("你希望如何处理 SnapTranslate？")
             dialog.setInformativeText(
-                "最小化后程序会继续在后台运行，全局截图快捷键仍然有效。"
+                "最小化到托盘后，窗口会隐藏，只保留系统托盘图标；全局截图快捷键继续有效。"
             )
             minimize_button = dialog.addButton(
-                "最小化到后台", QMessageBox.ButtonRole.ActionRole
+                "最小化到托盘", QMessageBox.ButtonRole.ActionRole
             )
             exit_button = dialog.addButton(
                 "退出程序", QMessageBox.ButtonRole.DestructiveRole
@@ -1343,8 +1391,15 @@ class MainWindow(QMainWindow):
 
             clicked = dialog.clickedButton()
             if clicked is minimize_button:
+                if self._tray_icon is None or not self._tray_icon.isVisible():
+                    event.ignore()
+                    QMessageBox.warning(
+                        self, "系统托盘不可用",
+                        "当前系统没有可用的托盘区域，暂时无法隐藏到托盘。"
+                    )
+                    return
                 event.ignore()
-                self.showMinimized()
+                self.hide()
                 return
             if clicked is not exit_button:
                 event.ignore()
@@ -1355,6 +1410,8 @@ class MainWindow(QMainWindow):
         if self._hotkey is not None:
             self._hotkey.close()
             self._hotkey = None
+        if self._tray_icon is not None:
+            self._tray_icon.hide()
         if self._worker_thread is not None and self._worker_thread.isRunning():
             self._worker_thread.quit()
             self._worker_thread.wait()
