@@ -182,6 +182,34 @@ def test_remove_only_removes_validated_package(tmp_path: Path):
     assert manager.remove("m2m100-1-2b-int8") is False
 
 
+def test_cancelled_download_preserves_partial_file_for_resume(tmp_path: Path):
+    archive = make_archive()
+    manager, _ = make_manager(tmp_path, archive)
+    token = threading.Event()
+    progress = []
+
+    def cancel_after_first_chunk(downloaded: int, total: int) -> None:
+        progress.append((downloaded, total))
+        token.set()
+
+    with pytest.raises(InterruptedError, match="保留"):
+        manager.install(
+            "m2m100-1-2b-int8",
+            progress_callback=cancel_after_first_chunk,
+            cancel_token=token,
+        )
+
+    partial = tmp_path / "models" / ".downloads" / "m2m100-1-2b-int8.zip.part"
+    assert partial.is_file()
+    assert partial.stat().st_size > 0
+    assert progress
+
+    # A subsequent run resumes the retained partial file and completes validation.
+    assert manager.install("m2m100-1-2b-int8") is True
+    assert manager.installed_models() == ["m2m100-1-2b-int8"]
+    assert not partial.exists()
+
+
 def test_download_resumes_partial_file_with_http_range(tmp_path: Path):
     archive = make_archive()
     catalog = tmp_path / "catalog.json"
