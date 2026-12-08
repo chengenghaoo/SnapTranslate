@@ -1,0 +1,47 @@
+#ifndef AppVersion
+  #define AppVersion "0.1.0"
+#endif
+
+#define AppName "SnapTranslate"
+#define AppExeName "SnapTranslate.exe"
+
+[Setup]
+AppId={{A0A0B0B1-4F77-4B45-9E91-8B1A57D90E11}}
+AppName={#AppName}
+AppVersion={#AppVersion}
+AppPublisher=SnapTranslate
+DefaultDirName={localappdata}\Programs\SnapTranslate
+DefaultGroupName=SnapTranslate
+DisableProgramGroupPage=yes
+PrivilegesRequired=lowest
+ArchitecturesAllowed=x64
+ArchitecturesInstallIn64BitMode=x64
+OutputDir=..\dist\installer
+OutputBaseFilename=SnapTranslate-Setup-{#AppVersion}-x64
+Compression=lzma2
+SolidCompression=yes
+WizardStyle=modern
+UninstallDisplayIcon={app}\{#AppExeName}
+CloseApplications=yes
+RestartApplications=no
+
+[Languages]
+Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加快捷方式："; Flags: unchecked
+
+[Files]
+; The PyInstaller one-folder application and all collected runtime libraries.
+Source: "..\dist\SnapTranslate\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+; Install the default 418M model into the same per-user data root used by
+; QStandardPaths::AppLocalDataLocation. Preserve it when the app is uninstalled.
+Source: "payload\models\translation\m2m100-418m-int8\*"; DestDir: "{localappdata}\SnapTranslate\SnapTranslate\models\translation\m2m100-418m-int8"; Flags: ignoreversion recursesubdirs createallsubdirs uninsneveruninstall
+
+[Icons]
+Name: "{autoprograms}\SnapTranslate"; Filename: "{app}\{#AppExeName}"
+Name: "{autodesktop}\SnapTranslate"; Filename: "{app}\{#AppExeName}"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\{#AppExeName}"; Description: "启动 SnapTranslate"; Flags: nowait postinstall skipifsilent
