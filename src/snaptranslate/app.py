@@ -20,7 +20,7 @@ from snaptranslate.ui.branding import StartupLogo, create_app_icon
 
 
 class StartupSplash(QWidget):
-    """White canvas, animated brand lockup, then a full-window skeleton."""
+    """Warm-paper canvas, brand lockup, then a full-window skeleton."""
 
     def __init__(self) -> None:
         super().__init__(
@@ -28,11 +28,11 @@ class StartupSplash(QWidget):
             Qt.WindowType.SplashScreen | Qt.WindowType.FramelessWindowHint,
         )
         self.setFixedSize(1180, 760)
-        self.setStyleSheet("background: #ffffff;")
+        self.setStyleSheet("background: #FFFEFB;")
 
         skeleton = QWidget(self)
         skeleton.setGeometry(self.rect())
-        skeleton.setStyleSheet("background: #f5f7fb;")
+        skeleton.setStyleSheet("background: #F4F1EA;")
         self._skeleton_effect = QGraphicsOpacityEffect(skeleton)
         self._skeleton_effect.setOpacity(0.0)
         skeleton.setGraphicsEffect(self._skeleton_effect)
@@ -46,10 +46,10 @@ class StartupSplash(QWidget):
         # Mirror the real main-window sidebar: brand, tagline, navigation and badge.
         sidebar = QFrame()
         sidebar.setObjectName("sidebar")
-        sidebar.setFixedWidth(204)
-        sidebar.setStyleSheet("background:#ffffff;border-right:1px solid #e7ebf2;")
+        sidebar.setFixedWidth(216)
+        sidebar.setStyleSheet("background:#1B1F24;border:0;")
         side = QVBoxLayout(sidebar)
-        side.setContentsMargins(18, 24, 18, 18)
+        side.setContentsMargins(20, 24, 20, 18)
         side.setSpacing(8)
 
         brand_row = QFrame()
@@ -58,49 +58,46 @@ class StartupSplash(QWidget):
         brand_layout = QHBoxLayout(brand_row)
         brand_layout.setContentsMargins(0, 0, 0, 0)
         brand_layout.setSpacing(9)
-        brand_mark = QFrame()
-        brand_mark.setFixedSize(34, 28)
-        brand_mark.setStyleSheet("background:#dce8ff;border-radius:8px;")
-        brand_layout.addWidget(brand_mark)
+        brand_layout.addWidget(StartupLogo(size=(34, 28)))
         brand_text = QFrame()
         brand_text.setFixedSize(112, 25)
-        brand_text.setStyleSheet("background:#e9edf4;border-radius:6px;")
+        brand_text.setStyleSheet("background:#3B424B;border-radius:6px;")
         brand_layout.addWidget(brand_text)
         brand_layout.addStretch()
         side.addWidget(brand_row)
 
         tagline = QFrame()
         tagline.setFixedSize(118, 12)
-        tagline.setStyleSheet("background:#edf0f5;border-radius:5px;")
+        tagline.setStyleSheet("background:#3B424B;border-radius:5px;")
         side.addWidget(tagline)
         side.addSpacing(28)
 
         for _ in range(4):
             item = QFrame()
             item.setFixedHeight(42)
-            item.setStyleSheet("background:#f0f2f6;border-radius:9px;")
+            item.setStyleSheet("background:#262B32;border-radius:8px;")
             side.addWidget(item)
         side.addStretch()
         local_badge = QFrame()
         local_badge.setFixedHeight(36)
-        local_badge.setStyleSheet("background:#eaf7f0;border-radius:8px;")
+        local_badge.setStyleSheet("background:#2E343C;border:1px solid #3B424B;border-radius:8px;")
         side.addWidget(local_badge)
         root.addWidget(sidebar)
 
         # Match the screenshot-translation page's real margins and vertical rhythm.
         content = QWidget()
         content_layout = QVBoxLayout(content)
-        content_layout.setContentsMargins(30, 26, 30, 22)
+        content_layout.setContentsMargins(32, 28, 32, 24)
         content_layout.setSpacing(16)
 
         title = QFrame()
         title.setFixedSize(150, 34)
-        title.setStyleSheet("background:#e9edf4;border-radius:7px;")
+        title.setStyleSheet("background:#E3DDD0;border-radius:7px;")
         content_layout.addWidget(title)
 
         subtitle = QFrame()
         subtitle.setFixedSize(340, 14)
-        subtitle.setStyleSheet("background:#edf0f5;border-radius:6px;")
+        subtitle.setStyleSheet("background:#EEE9DF;border-radius:6px;")
         content_layout.addWidget(subtitle)
 
         toolbar = QFrame()
@@ -111,13 +108,13 @@ class StartupSplash(QWidget):
         toolbar_layout.setSpacing(10)
         action = QFrame()
         action.setFixedSize(190, 40)
-        action.setStyleSheet("background:#dce8ff;border-radius:8px;")
+        action.setStyleSheet("background:#C2410C;border-radius:8px;")
         toolbar_layout.addWidget(action)
         toolbar_layout.addStretch()
         for width in (68, 112, 18, 68, 112):
             control = QFrame()
             control.setFixedSize(width, 36)
-            control.setStyleSheet("background:#ffffff;border:1px solid #e7ebf2;border-radius:7px;")
+            control.setStyleSheet("background:#FFFEFB;border:1px solid #E3DDD0;border-radius:6px;")
             toolbar_layout.addWidget(control)
         content_layout.addWidget(toolbar)
 
@@ -125,20 +122,20 @@ class StartupSplash(QWidget):
         panels.setSpacing(14)
         for _ in range(2):
             panel = QFrame()
-            panel.setStyleSheet("background:#ffffff;border:1px solid #e7ebf2;border-radius:12px;")
+            panel.setStyleSheet("background:#FFFEFB;border:1px solid #E3DDD0;border-radius:10px;")
             panel_layout = QVBoxLayout(panel)
             panel_layout.setContentsMargins(16, 14, 16, 14)
             panel_layout.setSpacing(10)
             panel_title = QFrame()
             panel_title.setFixedSize(86, 14)
-            panel_title.setStyleSheet("background:#e9edf4;border-radius:5px;")
+            panel_title.setStyleSheet("background:#EEE9DF;border-radius:5px;")
             panel_layout.addWidget(panel_title)
             panel_subtitle = QFrame()
             panel_subtitle.setFixedSize(130, 11)
-            panel_subtitle.setStyleSheet("background:#edf0f5;border-radius:5px;")
+            panel_subtitle.setStyleSheet("background:#EEE9DF;border-radius:5px;")
             panel_layout.addWidget(panel_subtitle)
             editor = QFrame()
-            editor.setStyleSheet("background:#fbfcfe;border:1px solid #e6eaf0;border-radius:8px;")
+            editor.setStyleSheet("background:#FFFEFB;border:0;")
             panel_layout.addWidget(editor, 1)
             actions = QFrame()
             actions.setFixedHeight(28)
@@ -160,9 +157,13 @@ class StartupSplash(QWidget):
         lockup.setContentsMargins(0, 0, 0, 0)
         lockup.setSpacing(18)
         lockup.addWidget(StartupLogo())
-        brand = QLabel("SnapTranslate")
+        brand = QLabel(
+            '<span style="color:#1D2127">Snap</span>'
+            '<span style="color:#C2410C">Translate</span>'
+        )
+        brand.setTextFormat(Qt.TextFormat.RichText)
         brand.setStyleSheet(
-            "color:#17243a;font-size:25pt;font-weight:700;background:transparent;"
+            "font-size:25pt;font-weight:700;background:transparent;"
         )
         lockup.addWidget(brand)
         self.brand_lockup.adjustSize()
@@ -200,6 +201,7 @@ class StartupSplash(QWidget):
 def main() -> int:
     """Reveal white, brand, skeleton, then the live app while models preload."""
     app = QApplication(sys.argv)
+    app.setStyle("Fusion")
     app.setApplicationName("SnapTranslate")
     app.setOrganizationName("SnapTranslate")
     app_icon = create_app_icon()
