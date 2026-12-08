@@ -46,7 +46,14 @@ def main() -> None:
     if not ico_path.is_file() or ico_path.stat().st_size == 0:
         raise RuntimeError("The Windows icon file was not generated.")
 
-    print(f"Windows icon generated: {ico_path}")
+    expected_sizes = {(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)}
+    with Image.open(ico_path) as icon:
+        actual_sizes = icon.ico.sizes()
+    missing_sizes = expected_sizes - actual_sizes
+    if missing_sizes:
+        raise RuntimeError(f"Windows icon is missing sizes: {sorted(missing_sizes)}")
+
+    print(f"Windows icon generated and verified: {ico_path} ({len(actual_sizes)} sizes)")
 
 
 if __name__ == "__main__":
