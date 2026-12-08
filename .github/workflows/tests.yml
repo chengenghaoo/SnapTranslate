@@ -28,5 +28,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
+      - name: Generate and verify the Windows application icon
+        run: python scripts/generate_windows_icon.py
       - name: Run unit tests
         run: python -m pytest -v
