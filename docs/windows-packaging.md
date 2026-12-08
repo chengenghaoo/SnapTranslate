@@ -7,7 +7,7 @@ SnapTranslate is packaged as a PyInstaller **one-folder** application and then w
 - Windows 10/11 x64
 - Python 3.13 x64 and the project virtual environment
 - A verified local `m2m100-418m-int8` package
-- Inno Setup 6 (the `ISCC.exe` compiler)
+- Inno Setup 6 or 7 (the `ISCC.exe` compiler)
 
 Install the runtime and packaging dependencies in the project environment:
 
@@ -33,7 +33,7 @@ Run the normal command when the model is in the default location:
 powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1
 ```
 
-The script verifies the 418M package before building, stages a local copy under the ignored `installer/payload/` directory, builds the application with PyInstaller, and compiles the installer with Inno Setup.
+The script verifies the 418M package before building, stages a local copy under the ignored `installer/payload/` directory, generates and validates the multi-size Windows icon, builds the application with PyInstaller (reusing its build cache between runs), and compiles the installer with Inno Setup 6 or 7.
 
 Expected output:
 
