@@ -2,9 +2,9 @@ name: tests
 
 on:
   push:
-    branches: [main, "feature/**", "cleanup/**", "ui/**", "fix/**", "packaging/**"]
+    branches: [main, "feature/**", "cleanup/**", "ui/**"]
   pull_request:
-    branches: [main]
+    branches: [main, "feature/**", "cleanup/**", "ui/**", "fix/**", "packaging/**"]
 
 # Avoid running every intermediate commit when several commits are pushed quickly.
 concurrency:
