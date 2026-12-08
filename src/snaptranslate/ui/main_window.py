@@ -140,19 +140,19 @@ class MainWindow(QMainWindow):
         )
         for index, (glyph, title) in enumerate(nav_items):
             button = QPushButton(title)
-            icon_pixmap = QPixmap(28, 28)
+            icon_pixmap = QPixmap(26, 26)
             icon_pixmap.fill(Qt.GlobalColor.transparent)
             painter = QPainter(icon_pixmap)
             painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
             painter.setPen(QColor("#E6E8EB"))
             icon_font = QFont(button.font())
-            icon_font.setPointSize(12 if glyph == "文A" else 21)
+            icon_font.setPointSize(12 if glyph == "文A" else 19)
             icon_font.setBold(glyph == "文A")
             painter.setFont(icon_font)
             painter.drawText(icon_pixmap.rect(), Qt.AlignmentFlag.AlignCenter, glyph)
             painter.end()
             button.setIcon(QIcon(icon_pixmap))
-            button.setIconSize(QSize(28, 28))
+            button.setIconSize(QSize(26, 26))
             button.setObjectName("navButton")
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.setCheckable(True)
@@ -1323,8 +1323,38 @@ class MainWindow(QMainWindow):
             self._start_model_management("refresh")
 
     def closeEvent(self, event) -> None:  # noqa: N802
+        """Ask whether to keep SnapTranslate running or fully exit."""
+        if not getattr(self, "_allow_close", False):
+            dialog = QMessageBox(self)
+            dialog.setWindowTitle("关闭 SnapTranslate")
+            dialog.setText("你希望如何处理 SnapTranslate？")
+            dialog.setInformativeText(
+                "最小化后程序会继续在后台运行，全局截图快捷键仍然有效。"
+            )
+            minimize_button = dialog.addButton(
+                "最小化到后台", QMessageBox.ButtonRole.ActionRole
+            )
+            exit_button = dialog.addButton(
+                "退出程序", QMessageBox.ButtonRole.DestructiveRole
+            )
+            dialog.addButton("取消", QMessageBox.ButtonRole.RejectRole)
+            dialog.setDefaultButton(minimize_button)
+            dialog.exec()
+
+            clicked = dialog.clickedButton()
+            if clicked is minimize_button:
+                event.ignore()
+                self.showMinimized()
+                return
+            if clicked is not exit_button:
+                event.ignore()
+                return
+
+            self._allow_close = True
+
         if self._hotkey is not None:
             self._hotkey.close()
+            self._hotkey = None
         if self._worker_thread is not None and self._worker_thread.isRunning():
             self._worker_thread.quit()
             self._worker_thread.wait()
