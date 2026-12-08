@@ -813,11 +813,24 @@ class MainWindow(QMainWindow):
             or model_id == self.translation_engine.selected_model_id
         ):
             return
+        if (
+            (self._worker_thread is not None and self._worker_thread.isRunning())
+            or (
+                self._translation_preload_thread is not None
+                and self._translation_preload_thread.isRunning()
+            )
+        ):
+            QMessageBox.warning(
+                self,
+                "暂时无法卸载",
+                "当前正在翻译或加载模型，请等待操作完成后再卸载。",
+            )
+            return
         label = self.model_direction_combo.currentText()
         answer = QMessageBox.question(
             self,
-            "确认卸载模型",
-            f"确定卸载 {label}？\n卸载后需要重新导入或下载才能使用。",
+            "确认彻底卸载模型",
+            f"确定彻底卸载 {label}？\n将删除模型文件、已下载的 ZIP 压缩包和未完成的断点续传文件。卸载后需要重新导入或下载才能使用。",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
         )
@@ -837,6 +850,14 @@ class MainWindow(QMainWindow):
             if action == "remove" and (
                 model_id in self._protected_model_ids
                 or model_id == self.translation_engine.selected_model_id
+                or (
+                    self._worker_thread is not None
+                    and self._worker_thread.isRunning()
+                )
+                or (
+                    self._translation_preload_thread is not None
+                    and self._translation_preload_thread.isRunning()
+                )
             ):
                 return
         self.model_install_button.setEnabled(False)
@@ -850,7 +871,12 @@ class MainWindow(QMainWindow):
             else "正在下载并安装模型…"
         )
         thread = QThread(self)
-        worker = ModelManagementWorker(action, model_id, archive_path)
+        worker = ModelManagementWorker(
+            action,
+            model_id,
+            archive_path,
+            active_model_id=self.translation_engine.selected_model_id,
+        )
         worker.moveToThread(thread)
         thread.started.connect(worker.run)
         worker.progress.connect(self.model_catalog_status.setText)
