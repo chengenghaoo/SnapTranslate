@@ -39,7 +39,17 @@ if (Test-Path $PayloadDir) {
 New-Item -ItemType Directory -Path $PayloadDir -Force | Out-Null
 Copy-Item -Path (Join-Path $DefaultModelDir "*") -Destination $PayloadDir -Recurse -Force
 
-Write-Host "[3/4] Building the Windows application with PyInstaller..." -ForegroundColor Cyan
+Write-Host "[3/5] Generating the Windows icon from the app sidebar logo..." -ForegroundColor Cyan
+& $Python "scripts/generate_windows_icon.py"
+if ($LASTEXITCODE -ne 0) {
+    throw "Windows icon generation failed."
+}
+$IconFile = Join-Path $RepoRoot "installer\\assets\\SnapTranslate.ico"
+if (-not (Test-Path $IconFile)) {
+    throw "Windows icon file was not generated: $IconFile"
+}
+
+Write-Host "[4/5] Building the Windows application with PyInstaller..." -ForegroundColor Cyan
 & $Python -c "import PyInstaller" 2>$null
 if ($LASTEXITCODE -ne 0) {
     throw 'PyInstaller is missing. Install dependencies with: python -m pip install -e ".[ocr,translation-ctranslate2,packaging]"'
@@ -49,7 +59,7 @@ if ($LASTEXITCODE -ne 0) {
     throw "PyInstaller build failed."
 }
 
-Write-Host "[4/4] Compiling the Inno Setup installer..." -ForegroundColor Cyan
+Write-Host "[5/5] Compiling the Inno Setup installer..." -ForegroundColor Cyan
 $IsccCommand = Get-Command "ISCC.exe" -ErrorAction SilentlyContinue
 $Iscc = if ($IsccCommand) { $IsccCommand.Source } else { $null }
 
