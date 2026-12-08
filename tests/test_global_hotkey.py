@@ -24,3 +24,19 @@ def test_parse_shortcut(shortcut: str, expected: tuple[int, int]) -> None:
 def test_reject_invalid_or_unmodified_shortcuts(shortcut: str) -> None:
     with pytest.raises(ValueError):
         GlobalHotkey._parse_shortcut(shortcut)
+
+
+def test_hotkey_conflict_error_is_actionable() -> None:
+    message = GlobalHotkey._registration_error_message("Ctrl+Shift+S", 1409)
+
+    assert "Ctrl+Shift+S" in message
+    assert "已被其他程序占用" in message
+    assert "更换快捷键" in message
+
+
+def test_other_hotkey_registration_errors_include_windows_code() -> None:
+    message = GlobalHotkey._registration_error_message("Alt+F12", 5)
+
+    assert "Alt+F12" in message
+    assert "Windows 错误代码 5" in message
+    assert "更换快捷键" in message
