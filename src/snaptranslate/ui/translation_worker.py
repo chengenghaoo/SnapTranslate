@@ -130,11 +130,13 @@ class ModelManagementWorker(QObject):
         action: str,
         model_id: str = "",
         archive_path: Path | None = None,
+        active_model_id: str = "",
     ) -> None:
         super().__init__()
         self.action = action
         self.model_id = model_id
         self.archive_path = archive_path
+        self.active_model_id = active_model_id
         self.cancel_event = threading.Event()
 
     def cancel(self) -> None:
@@ -201,7 +203,10 @@ class ModelManagementWorker(QObject):
                     self.progress.emit(f"{selected.label} 安装并验证成功。")
                 else:
                     self.progress.emit(f"正在卸载 {selected.label}…")
-                    manager.remove(selected.model_id)
+                    manager.remove(
+                        selected.model_id,
+                        active_model_id=self.active_model_id,
+                    )
                     self.progress.emit(f"{selected.label} 已卸载。")
 
             installed_ids = set(manager.installed_models())
