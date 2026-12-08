@@ -21,7 +21,7 @@ OutputBaseFilename=SnapTranslate-Setup-{#AppVersion}-x64
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
-SetupIconFile=assets\\SnapTranslate.ico
+SetupIconFile=assets\SnapTranslate.ico
 UninstallDisplayIcon={app}\{#AppExeName}
 CloseApplications=yes
 RestartApplications=no
@@ -41,8 +41,8 @@ Source: "..\dist\SnapTranslate\*"; DestDir: "{app}"; Flags: ignoreversion recurs
 Source: "payload\models\translation\m2m100-418m-int8\*"; DestDir: "{localappdata}\SnapTranslate\SnapTranslate\models\translation\m2m100-418m-int8"; Flags: ignoreversion recursesubdirs createallsubdirs uninsneveruninstall
 
 [Icons]
-Name: "{autoprograms}\SnapTranslate"; Filename: "{app}\{#AppExeName}"
-Name: "{autodesktop}\SnapTranslate"; Filename: "{app}\{#AppExeName}"; Tasks: desktopicon
+Name: "{autoprograms}\SnapTranslate"; Filename: "{app}\{#AppExeName}"; IconFilename: "{app}\{#AppExeName}"
+Name: "{autodesktop}\SnapTranslate"; Filename: "{app}\{#AppExeName}"; IconFilename: "{app}\{#AppExeName}"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\{#AppExeName}"; Description: "启动 SnapTranslate"; Flags: nowait postinstall skipifsilent
