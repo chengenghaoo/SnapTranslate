@@ -724,16 +724,14 @@ class MainWindow(QMainWindow):
         self.hotkey_input = QKeySequenceEdit(QKeySequence(self._saved_hotkey()))
         self.hotkey_input.setMaximumSequenceLength(1)
         self.hotkey_input.setMaximumWidth(280)
-        self.hotkey_input.setToolTip("点击后直接按下要设置的组合键")
-        save_button = QPushButton("保存快捷键")
-        save_button.clicked.connect(self.save_hotkey)
+        self.hotkey_input.setToolTip("点击后直接按下要设置的组合键，修改后自动保存")
+        self.hotkey_input.keySequenceChanged.connect(self.save_hotkey)
         hotkey_row = QHBoxLayout()
         hotkey_row.addWidget(self.hotkey_input)
-        hotkey_row.addWidget(save_button)
         hotkey_row.addStretch()
         hotkey_layout.addWidget(hint)
         hotkey_layout.addLayout(hotkey_row)
-        hotkey_example = QLabel("点击输入框后直接按下组合键，例如 Ctrl + Shift + S")
+        hotkey_example = QLabel("点击输入框后直接按下组合键，修改后自动保存")
         hotkey_example.setObjectName("muted")
         hotkey_layout.addWidget(hotkey_example)
         layout.addWidget(hotkey_panel)
@@ -944,8 +942,10 @@ class MainWindow(QMainWindow):
             QKeySequence.SequenceFormat.PortableText
         ).strip()
         old_shortcut = self._saved_hotkey()
+        if not shortcut:
+            self.hotkey_input.setKeySequence(QKeySequence(old_shortcut))
+            return
         if shortcut == old_shortcut:
-            self.statusBar().showMessage("当前快捷键没有变化。", 3000)
             return
 
         # Replace the registered key only after safely releasing the previous one.
@@ -957,7 +957,8 @@ class MainWindow(QMainWindow):
             candidate = GlobalHotkey(shortcut)
         except (RuntimeError, ValueError, OSError) as exc:
             self._register_global_hotkey(old_shortcut)
-            QMessageBox.warning(self, "快捷键设置失败", f"{exc}\n已尝试恢复原快捷键。")
+            self.hotkey_input.setKeySequence(QKeySequence(old_shortcut))
+            QMessageBox.warning(self, "快捷键设置失败", f"{exc}\n已恢复原快捷键。")
             return
 
         candidate.activated.connect(self.start_screenshot)
