@@ -421,14 +421,33 @@ class TranslationModelManager:
                     shutil.rmtree(backup)
         return True
 
-    def remove(self, model_id: str) -> bool:
+    def remove(self, model_id: str, *, active_model_id: str | None = None) -> bool:
+        """Completely remove an optional model and its app-managed download files."""
         spec = self._spec(model_id)
         if spec.is_default:
             raise RuntimeError(f"{spec.label} 是默认基础模型，不能卸载。")
+        if active_model_id and model_id == active_model_id:
+            raise RuntimeError(f"{spec.label} 是当前正在使用的模型，请先切换到其他模型再卸载。")
+
         target = self._target_dir(spec, self.model_root)
-        if not target.exists():
+        managed_archives = (
+            self.download_root / f"{model_id}.zip",
+            self.download_root / f"{model_id}.zip.part",
+        )
+        artifacts = [path for path in (target, *managed_archives) if path.exists()]
+
+        if not artifacts:
             return False
-        if not self._validate_package(target, spec):
-            raise RuntimeError("模型目录未通过完整性验证，拒绝自动删除")
-        shutil.rmtree(target)
+
+        # The model directory may be incomplete or corrupt. Uninstall must still
+        # be able to clean it up rather than trapping unusable files on disk.
+        if target.is_symlink() or target.is_file():
+            target.unlink()
+        elif target.is_dir():
+            shutil.rmtree(target)
+
+        for archive in managed_archives:
+            if archive.is_file() or archive.is_symlink():
+                archive.unlink()
+
         return True
