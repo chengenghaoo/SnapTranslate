@@ -26,13 +26,13 @@ if (-not (Test-Path (Join-Path $DefaultModelDir "package.json"))) {
         "Pass -DefaultModelDir with the verified m2m100-418m-int8 package directory.")
 }
 
-Write-Host "[1/4] Verifying the bundled 418M model package..." -ForegroundColor Cyan
+Write-Host "[1/5] Verifying the bundled 418M model package..." -ForegroundColor Cyan
 & $Python "scripts/verify_m2m100_package.py" "--package-dir" $DefaultModelDir
 if ($LASTEXITCODE -ne 0) {
     throw "Model package verification failed. Build stopped."
 }
 
-Write-Host "[2/4] Staging model files for the installer..." -ForegroundColor Cyan
+Write-Host "[2/5] Staging model files for the installer..." -ForegroundColor Cyan
 if (Test-Path $PayloadDir) {
     Remove-Item $PayloadDir -Recurse -Force
 }
