@@ -725,13 +725,16 @@ class MainWindow(QMainWindow):
         self.hotkey_input.setMaximumSequenceLength(1)
         self.hotkey_input.setMaximumWidth(280)
         self.hotkey_input.setToolTip("点击后直接按下要设置的组合键，修改后自动保存")
-        self.hotkey_input.keySequenceChanged.connect(self.save_hotkey)
+        # Wait until the full key combination has been entered. Saving on
+        # keySequenceChanged can capture the intermediate "Ctrl" state before
+        # the user presses the remaining key (for example, O in Ctrl+O).
+        self.hotkey_input.editingFinished.connect(self.save_hotkey)
         hotkey_row = QHBoxLayout()
         hotkey_row.addWidget(self.hotkey_input)
         hotkey_row.addStretch()
         hotkey_layout.addWidget(hint)
         hotkey_layout.addLayout(hotkey_row)
-        hotkey_example = QLabel("点击输入框后直接按下组合键，修改后自动保存")
+        hotkey_example = QLabel("点击输入框后按下完整组合键，例如 Ctrl + O；录入完成后自动保存")
         hotkey_example.setObjectName("muted")
         hotkey_layout.addWidget(hotkey_example)
         layout.addWidget(hotkey_panel)
