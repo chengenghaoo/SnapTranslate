@@ -7,7 +7,12 @@ $ErrorActionPreference = "Stop"
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 Set-Location $RepoRoot
 
-$Python = (Get-Command python -ErrorAction Stop).Source
+$VenvPython = Join-Path $RepoRoot ".venv\Scripts\python.exe"
+if (Test-Path $VenvPython) {
+    $Python = $VenvPython
+} else {
+    $Python = (Get-Command python -ErrorAction Stop).Source
+}
 $ModelId = "m2m100-418m-int8"
 $PayloadDir = Join-Path $RepoRoot "installer\payload\models\translation\$ModelId"
 $InstallerScript = Join-Path $RepoRoot "installer\SnapTranslate.iss"
