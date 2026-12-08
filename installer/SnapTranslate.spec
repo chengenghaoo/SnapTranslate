@@ -70,6 +70,7 @@ exe = EXE(
     [],
     exclude_binaries=True,
     name="SnapTranslate",
+    icon=str(ROOT / "assets" / "SnapTranslate.ico"),
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
