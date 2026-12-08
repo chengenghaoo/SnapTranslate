@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from snaptranslate.app_paths import resource_path
 from snaptranslate.core.capture.screen_capture import capture_region
 from snaptranslate.core.ocr.paddle_ocr_engine import PaddleOCREngine
 from snaptranslate.core.translation.language import LANGUAGES
@@ -71,7 +72,7 @@ class MainWindow(QMainWindow):
             QStandardPaths.StandardLocation.AppLocalDataLocation
         ))
         self.translation_model_root = app_data / "models" / "translation"
-        self.translation_catalog_path = Path(__file__).resolve().parents[3] / "models" / "translation_catalog.json"
+        self.translation_catalog_path = resource_path("models/translation_catalog.json")
         self.translation_engine = ModelBasedTranslationEngine(
             self.translation_model_root,
             self.translation_catalog_path,
