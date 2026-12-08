@@ -60,6 +60,10 @@ py scripts/build_m2m100_package.py --help
 py scripts/verify_m2m100_package.py --package-dir "路径\到\模型包目录"
 ```
 
+## Windows 安装程序
+
+Windows 安装程序的构建要求、命令和验收清单见 [`docs/windows-packaging.md`](docs/windows-packaging.md)。
+
 ## 测试
 
 ```powershell
