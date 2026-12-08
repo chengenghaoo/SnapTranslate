@@ -37,6 +37,7 @@ from snaptranslate.core.ocr.paddle_ocr_engine import PaddleOCREngine
 from snaptranslate.core.translation.language import LANGUAGES
 from snaptranslate.core.translation.model_based_engine import ModelBasedTranslationEngine
 from snaptranslate.ui.global_hotkey import GlobalHotkey
+from snaptranslate.ui.model_actions import model_action_visibility
 from snaptranslate.ui.branding import StartupLogo, create_app_icon
 from snaptranslate.ui.screenshot_overlay import ScreenshotOverlay
 from snaptranslate.ui.theme import build_stylesheet
@@ -801,7 +802,11 @@ class MainWindow(QMainWindow):
 
     def _remove_selected_model(self) -> None:
         model_id = str(self.model_direction_combo.currentData() or "")
-        if not model_id or model_id in self._protected_model_ids:
+        if (
+            not model_id
+            or model_id in self._protected_model_ids
+            or model_id == self.translation_engine.selected_model_id
+        ):
             return
         label = self.model_direction_combo.currentText()
         answer = QMessageBox.question(
@@ -823,6 +828,11 @@ class MainWindow(QMainWindow):
         if action in ("install", "import", "remove"):
             model_id = str(self.model_direction_combo.currentData() or "")
             if not model_id:
+                return
+            if action == "remove" and (
+                model_id in self._protected_model_ids
+                or model_id == self.translation_engine.selected_model_id
+            ):
                 return
         self.model_install_button.setEnabled(False)
         self.model_import_button.setEnabled(False)
@@ -889,11 +899,18 @@ class MainWindow(QMainWindow):
 
     def _update_model_install_button(self, *_args) -> None:
         model_id = str(self.model_direction_combo.currentData() or "")
-        is_installed = model_id in self._installed_model_ids
-        can_download = bool(model_id) and model_id in self._downloadable_model_ids and not is_installed
-        can_import = bool(model_id) and not is_installed
-        can_activate = is_installed and model_id != self.translation_engine.selected_model_id
-        can_remove = is_installed and model_id not in self._protected_model_ids
+        (
+            can_download,
+            can_import,
+            can_activate,
+            can_remove,
+        ) = model_action_visibility(
+            model_id,
+            self._installed_model_ids,
+            self._downloadable_model_ids,
+            self._protected_model_ids,
+            self.translation_engine.selected_model_id,
+        )
 
         self.model_install_button.setVisible(can_download)
         self.model_install_button.setEnabled(can_download)
