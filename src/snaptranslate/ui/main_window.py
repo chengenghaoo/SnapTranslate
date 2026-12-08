@@ -1082,7 +1082,7 @@ class MainWindow(QMainWindow):
         self._ocr_preloading = False
         self._ocr_preload_ready = True
         self.ocr_model_status.setText("OCR：模型已就绪")
-        self.workflow_status.setText("OCR 模型已就绪，正在准备翻译模型…")
+        self.workflow_status.setText("OCR 模型已就绪")
         self.statusBar().showMessage("OCR 模型已就绪", 4000)
         self.startup_progress.emit("OCR 模型已就绪")
         self._finish_startup()
