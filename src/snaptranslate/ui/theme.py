@@ -45,8 +45,9 @@ def build_stylesheet(tokens: dict[str, str] | None = None) -> str:
         background: {t['sidebar']};
         border: none;
     }}
-    #brand {{ color: {t['on_dark']}; font-size: 17pt; font-weight: 700; }}
+    #brand {{ color: {t['on_dark']}; font-size: 15pt; font-weight: 700; }}
     #tagline {{ color: {t['on_dark_muted']}; font-size: 8pt; }}
+    #sidebarStatusFill {{ background: {t['sidebar']}; border: 0; }}
     #navButton {{
         text-align: left;
         min-height: 40px;
