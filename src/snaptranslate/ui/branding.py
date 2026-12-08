@@ -37,7 +37,7 @@ class StartupLogo(QWidget):
 
 def create_app_icon() -> QIcon:
     """Create the native window/taskbar icon from the approved ribbon mark."""
-    pixmap = QPixmap(128, 128)
+    pixmap = QPixmap(256, 256)
     pixmap.fill(Qt.GlobalColor.transparent)
     painter = QPainter(pixmap)
     _draw_ribbon(painter, 128, 128)
