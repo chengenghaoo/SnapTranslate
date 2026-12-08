@@ -54,7 +54,7 @@ Write-Host "[4/5] Building the Windows application with PyInstaller..." -Foregro
 if ($LASTEXITCODE -ne 0) {
     throw 'PyInstaller is missing. Install dependencies with: python -m pip install -e ".[ocr,translation-ctranslate2,packaging]"'
 }
-& $Python -m PyInstaller --noconfirm --clean --distpath (Join-Path $RepoRoot "dist") --workpath (Join-Path $RepoRoot "build\pyinstaller") $SpecFile
+& $Python -m PyInstaller --noconfirm --distpath (Join-Path $RepoRoot "dist") --workpath (Join-Path $RepoRoot "build\pyinstaller") $SpecFile
 if ($LASTEXITCODE -ne 0) {
     throw "PyInstaller build failed."
 }
@@ -67,13 +67,16 @@ if (-not $Iscc) {
     $ProgramFilesX86 = [Environment]::GetFolderPath("ProgramFilesX86")
     $ProgramFiles = [Environment]::GetFolderPath("ProgramFiles")
     $Candidates = @(
+        (Join-Path $env:LOCALAPPDATA "Programs\Inno Setup 7\ISCC.exe"),
+        (Join-Path $ProgramFilesX86 "Inno Setup 7\ISCC.exe"),
+        (Join-Path $ProgramFiles "Inno Setup 7\ISCC.exe"),
         (Join-Path $ProgramFilesX86 "Inno Setup 6\ISCC.exe"),
         (Join-Path $ProgramFiles "Inno Setup 6\ISCC.exe")
     )
     $Iscc = $Candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
 }
 if (-not $Iscc) {
-    throw "Inno Setup 6 compiler (ISCC.exe) was not found. Install Inno Setup 6 and run this script again."
+    throw "Inno Setup compiler (ISCC.exe) was not found. Install Inno Setup 6 or 7 and run this script again."
 }
 
 $VersionCommand = "import tomllib; print(tomllib.loads(open('pyproject.toml', encoding='utf-8').read())['project']['version'])"
