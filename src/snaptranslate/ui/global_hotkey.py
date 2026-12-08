@@ -38,6 +38,7 @@ class GlobalHotkey(QObject, QAbstractNativeEventFilter):
         modifiers = 0x4000  # MOD_NOREPEAT
         key_name = parts[-1]
         for modifier in parts[:-1]:
+            modifier = modifier.replace(" ", "").replace("-", "").replace("_", "")
             if modifier in {"ctrl", "control"}:
                 modifiers |= 0x0002
             elif modifier == "alt":
@@ -51,6 +52,7 @@ class GlobalHotkey(QObject, QAbstractNativeEventFilter):
         if len(key_name) == 1:
             key = ord(key_name.upper())
         else:
+            key_name = key_name.replace(" ", "").replace("-", "").replace("_", "")
             names = {
                 "backspace": 0x08, "tab": 0x09, "enter": 0x0D,
                 "return": 0x0D, "pause": 0x13, "capslock": 0x14,
@@ -59,6 +61,8 @@ class GlobalHotkey(QObject, QAbstractNativeEventFilter):
                 "home": 0x24, "left": 0x25, "up": 0x26,
                 "right": 0x27, "down": 0x28, "print": 0x2C,
                 "printscreen": 0x2C, "insert": 0x2D, "delete": 0x2E,
+                "numlock": 0x90, "scrolllock": 0x91, "menu": 0x5D,
+                "help": 0x2F,
                 **{f"f{i}": 0x70 + i - 1 for i in range(1, 13)},
             }
             if key_name not in names:
