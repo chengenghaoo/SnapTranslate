@@ -982,7 +982,7 @@ class MainWindow(QMainWindow):
         if not shortcut:
             self.hotkey_input.setKeySequence(QKeySequence(old_shortcut))
             return
-        if shortcut == old_shortcut:
+        if QKeySequence(shortcut) == QKeySequence(old_shortcut):
             return
 
         # Register the candidate first. If another app owns it, the existing
