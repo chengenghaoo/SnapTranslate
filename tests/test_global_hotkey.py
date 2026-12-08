@@ -7,6 +7,7 @@ from snaptranslate.ui.global_hotkey import GlobalHotkey
     ("shortcut", "expected"),
     [
         ("Ctrl+Shift+S", (0x4000 | 0x0002 | 0x0004, ord("S"))),
+        ("Ctrl+O", (0x4000 | 0x0002, ord("O"))),
         ("Alt+F4", (0x4000 | 0x0001, 0x73)),
         ("Win+1", (0x4000 | 0x0008, ord("1"))),
         ("Ctrl+Left", (0x4000 | 0x0002, 0x25)),
