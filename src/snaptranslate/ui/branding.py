@@ -40,6 +40,6 @@ def create_app_icon() -> QIcon:
     pixmap = QPixmap(256, 256)
     pixmap.fill(Qt.GlobalColor.transparent)
     painter = QPainter(pixmap)
-    _draw_ribbon(painter, 128, 128)
+    _draw_ribbon(painter, 256, 256)
     painter.end()
     return QIcon(pixmap)
