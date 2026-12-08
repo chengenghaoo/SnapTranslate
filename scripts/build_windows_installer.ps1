@@ -44,7 +44,7 @@ Write-Host "[3/5] Generating the Windows icon from the app sidebar logo..." -For
 if ($LASTEXITCODE -ne 0) {
     throw "Windows icon generation failed."
 }
-$IconFile = Join-Path $RepoRoot "installer\\assets\\SnapTranslate.ico"
+$IconFile = Join-Path $RepoRoot "installer\assets\SnapTranslate.ico"
 if (-not (Test-Path $IconFile)) {
     throw "Windows icon file was not generated: $IconFile"
 }
