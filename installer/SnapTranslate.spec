@@ -4,7 +4,7 @@
 
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_all
+from PyInstaller.utils.hooks import collect_all, copy_metadata
 
 ROOT = Path(SPECPATH).resolve().parent.parent
 
@@ -13,6 +13,16 @@ datas = [
 ]
 binaries = []
 hiddenimports = []
+metadata_packages = (
+    "paddleocr",
+    "paddlepaddle",
+    "paddlex",
+    "ctranslate2",
+    "transformers",
+    "sentencepiece",
+)
+for distribution in metadata_packages:
+    datas += copy_metadata(distribution, recursive=True)
 
 # PaddleOCR/PaddleX and the translation runtimes use dynamic imports and
 # native libraries that static analysis cannot reliably discover.
