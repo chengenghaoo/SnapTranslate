@@ -188,6 +188,14 @@ class MainWindow(QMainWindow):
         root.setStretch(1, 1)
         self.setCentralWidget(central)
         self.setStyleSheet(build_stylesheet())
+        # QMainWindow places its status bar below the central widget. A dark
+        # filler aligned to the sidebar width makes the sidebar appear full-height
+        # while keeping transient status messages available on the content side.
+        sidebar_status_fill = QWidget()
+        sidebar_status_fill.setObjectName("sidebarStatusFill")
+        sidebar_status_fill.setFixedWidth(232)
+        sidebar_status_fill.setMinimumHeight(20)
+        self.statusBar().addWidget(sidebar_status_fill, 0)
         self.statusBar().showMessage("就绪 · 截图和翻译均在本机处理")
         self._register_global_hotkey(self._saved_hotkey())
         self._refresh_translation_status()
