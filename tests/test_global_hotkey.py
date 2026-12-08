@@ -11,6 +11,8 @@ from snaptranslate.ui.global_hotkey import GlobalHotkey
         ("Win+1", (0x4000 | 0x0008, ord("1"))),
         ("Ctrl+Left", (0x4000 | 0x0002, 0x25)),
         ("Alt+F12", (0x4000 | 0x0001, 0x7B)),
+        ("Ctrl+Page Up", (0x4000 | 0x0002, 0x21)),
+        ("Ctrl+Caps Lock", (0x4000 | 0x0002, 0x14)),
     ],
 )
 def test_parse_shortcut(shortcut: str, expected: tuple[int, int]) -> None:
