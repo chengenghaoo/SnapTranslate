@@ -43,3 +43,6 @@ models/
 
 # Generated from the pinned Mozilla artifact during packaging
 /vendor/bergamot/bergamot-translator.wasm
+
+# Local Windows installer payload (contains the bundled 418M model)
+installer/payload/
