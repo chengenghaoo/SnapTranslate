@@ -1045,9 +1045,12 @@ class MainWindow(QMainWindow):
         if self._startup_pending:
             return
         self._startup_pending = True
-        self.startup_progress.emit("正在初始化 OCR 识别引擎…")
-        self.workflow_status.setText("正在初始化 OCR 识别引擎…")
-        self._start_ocr_preload()
+        # Load CTranslate2 before PaddlePaddle. Both packages ship an Intel
+        # OpenMP runtime, and importing Paddle first can make the newer
+        # CTranslate2 runtime fail to resolve OpenMP symbols on Windows.
+        self.startup_progress.emit("正在初始化本地翻译模型…")
+        self.workflow_status.setText("正在初始化本地翻译模型…")
+        self._start_translation_preload()
 
     def _start_ocr_preload(self) -> None:
         """Initialize PaddleOCR in the background after the UI is ready."""
@@ -1081,15 +1084,15 @@ class MainWindow(QMainWindow):
         self.ocr_model_status.setText("OCR：模型已就绪")
         self.workflow_status.setText("OCR 模型已就绪，正在准备翻译模型…")
         self.statusBar().showMessage("OCR 模型已就绪", 4000)
-        self.startup_progress.emit("OCR 已就绪，正在加载本地翻译模型…")
-        self._start_translation_preload()
+        self.startup_progress.emit("OCR 模型已就绪")
+        self._finish_startup()
 
     def _on_ocr_preload_failed(self, message: str) -> None:
         self._ocr_preloading = False
         self.ocr_model_status.setText(f"OCR：后台初始化失败（首次截图时会重试）")
         self.statusBar().showMessage(f"OCR 初始化失败：{message}", 10000)
-        self.startup_progress.emit("OCR 初始化未完成，正在继续准备翻译模型…")
-        self._start_translation_preload()
+        self.startup_progress.emit("OCR 初始化未完成，截图时会重试")
+        self._finish_startup()
 
     def _on_ocr_preload_thread_finished(self) -> None:
         self._ocr_preload_worker = None
@@ -1117,13 +1120,13 @@ class MainWindow(QMainWindow):
     def _on_translation_preload_ready(self, message: str) -> None:
         self.translation_model_status.setText(f"翻译：{message}")
         self.startup_progress.emit(message)
-        self._finish_startup()
+        self._start_ocr_preload()
 
     def _on_translation_preload_failed(self, message: str) -> None:
         self.translation_model_status.setText(f"翻译：预加载失败，首次翻译时重试（{message}）")
         self.statusBar().showMessage(f"翻译模型初始化失败：{message}", 10000)
         self.startup_progress.emit("翻译模型预加载失败，首次翻译时会重试")
-        self._finish_startup()
+        self._start_ocr_preload()
 
     def _on_translation_preload_thread_finished(self) -> None:
         self._translation_preload_worker = None
