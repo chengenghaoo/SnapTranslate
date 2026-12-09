@@ -40,6 +40,13 @@ py main.py
 .\.venv\Scripts\python.exe main.py
 ```
 
+## 文档
+
+- [开发流程与工程约定](docs/development.md)
+- [翻译模型选型与架构决策](docs/translation-model-selection.md)
+- [M2M100 模型构建、验证与评估](docs/m2m100-local-evaluation.md)
+- [Windows 安装程序构建与验收](docs/windows-packaging.md)
+
 ## 模型包维护
 
 只有在需要重新构建模型包时，才安装转换工具依赖：
@@ -62,7 +69,7 @@ py scripts/verify_m2m100_package.py --package-dir "路径\到\模型包目录"
 
 ## Windows 安装程序
 
-Windows 安装程序的构建要求、命令和验收清单见 [`docs/windows-packaging.md`](docs/windows-packaging.md)。
+Windows 安装程序的构建要求、命令和验收清单见 [Windows 安装程序文档](docs/windows-packaging.md)。
 
 ## 测试
 
