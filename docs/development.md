@@ -61,9 +61,24 @@ Record for each language test:
 
 - The screenshot workspace presents OCR source text and translated output side by side.
 - The text translation page uses the same local translation engine.
-- Argos Translate is an optional dependency; install with `py -m pip install -e ".[translation]"`.
-- Install the four direction packages (zh↔en and ja↔en) once using `py scripts/install_translation_models.py`. This setup step needs internet; inference is local afterwards.
-- Chinese↔Japanese uses English as a pivot when no direct package is installed.
+- Translation runs on M2M100 through the CTranslate2 CPU INT8 runtime. Install it with `py -m pip install -e ".[translation-ctranslate2]"`.
+- Two models are offered: `m2m100-418m-int8` (default, shipped with the installer) and `m2m100-1-2b-int8` (optional, downloaded on demand). Both are described in `models/translation_catalog.json`.
+- Every language pair is translated directly. There is no English pivot, and a missing direction is reported as an error rather than silently routed through another language.
 - The UI exposes the global screenshot shortcut in Settings. Default: Ctrl+Shift+S.
-- OCR defaults to PP-OCRv5 mobile detection and recognition models to reduce CPU inference time. The first use downloads these model files; later use is offline.
+- OCR defaults to PP-OCRv5 mobile detection and recognition models to reduce CPU inference time. The installer pre-seeds the PaddleX model cache, so the first OCR run needs no network.
 - Do not claim OCR or translation performance acceptance until measured on the user's actual screenshots and hardware. Record first-load time separately from warm inference time.
+
+### Native runtime ordering
+
+CTranslate2 and PaddlePaddle each ship their own `libiomp5md.dll`. Windows keeps the first
+copy loaded for the whole process, so the load order decides which runtime both libraries
+use. Loading PaddlePaddle first leaves CTranslate2 unable to resolve its newer OpenMP
+symbols. Startup therefore imports CTranslate2 before PaddlePaddle, including when no
+translation model is installed.
+
+CTranslate2 also builds an Intel OpenMP thread pool bound to the thread that loads it.
+If that thread exits, the pool is torn down while the Qt main thread is still running and
+the process aborts with `0xC0000409`. The translation preload thread is therefore kept
+alive for the whole session and is only stopped in `closeEvent`. Do not reconnect
+`thread.quit` or `thread.deleteLater` in `_start_translation_preload`, and do not replace
+the `_translation_preloading` flag with an `isRunning()` check — the thread now always runs.

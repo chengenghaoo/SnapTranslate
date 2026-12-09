@@ -91,6 +91,7 @@ class MainWindow(QMainWindow):
         self._ocr_preload_ready = False
         self._translation_preload_thread: QThread | None = None
         self._translation_preload_worker: TranslationPreloadWorker | None = None
+        self._translation_preloading = False
         self._startup_pending = False
         self._worker: ScreenshotTranslationWorker | TextTranslationWorker | None = None
         self._model_thread: QThread | None = None
@@ -816,10 +817,7 @@ class MainWindow(QMainWindow):
             return
         if (
             (self._worker_thread is not None and self._worker_thread.isRunning())
-            or (
-                self._translation_preload_thread is not None
-                and self._translation_preload_thread.isRunning()
-            )
+            or self._translation_preloading
         ):
             QMessageBox.warning(
                 self,
@@ -855,10 +853,7 @@ class MainWindow(QMainWindow):
                     self._worker_thread is not None
                     and self._worker_thread.isRunning()
                 )
-                or (
-                    self._translation_preload_thread is not None
-                    and self._translation_preload_thread.isRunning()
-                )
+                or self._translation_preloading
             ):
                 return
         self.model_install_button.setEnabled(False)
@@ -1101,6 +1096,7 @@ class MainWindow(QMainWindow):
     def _start_translation_preload(self) -> None:
         if self._translation_preload_thread is not None:
             return
+        self._translation_preloading = True
         self.translation_model_status.setText("翻译：正在后台初始化当前模型…")
         thread = QThread(self)
         worker = TranslationPreloadWorker(self.translation_engine)
@@ -1108,29 +1104,26 @@ class MainWindow(QMainWindow):
         thread.started.connect(worker.run)
         worker.ready.connect(self._on_translation_preload_ready)
         worker.failed.connect(self._on_translation_preload_failed)
-        worker.ready.connect(thread.quit)
-        worker.failed.connect(thread.quit)
-        thread.finished.connect(worker.deleteLater)
-        thread.finished.connect(self._on_translation_preload_thread_finished)
-        thread.finished.connect(thread.deleteLater)
+        # This thread stays alive for the whole session on purpose. CTranslate2
+        # builds an Intel OpenMP thread pool bound to the loading thread, and
+        # letting that thread exit tears the pool down while the Qt main thread
+        # is running, which aborts the process.
         self._translation_preload_thread = thread
         self._translation_preload_worker = worker
         thread.start()
 
     def _on_translation_preload_ready(self, message: str) -> None:
+        self._translation_preloading = False
         self.translation_model_status.setText(f"翻译：{message}")
         self.startup_progress.emit(message)
         self._start_ocr_preload()
 
     def _on_translation_preload_failed(self, message: str) -> None:
+        self._translation_preloading = False
         self.translation_model_status.setText(f"翻译：预加载失败，首次翻译时重试（{message}）")
         self.statusBar().showMessage(f"翻译模型初始化失败：{message}", 10000)
         self.startup_progress.emit("翻译模型预加载失败，首次翻译时会重试")
         self._start_ocr_preload()
-
-    def _on_translation_preload_thread_finished(self) -> None:
-        self._translation_preload_worker = None
-        self._translation_preload_thread = None
 
     def _finish_startup(self) -> None:
         if not self._startup_pending:
@@ -1145,7 +1138,7 @@ class MainWindow(QMainWindow):
         if self._ocr_preloading:
             self.statusBar().showMessage("OCR 模型正在后台初始化，请稍后再截图", 3000)
             return
-        if self._translation_preload_thread is not None and self._translation_preload_thread.isRunning():
+        if self._translation_preloading:
             self.statusBar().showMessage("翻译模型正在后台初始化，请稍后再截图", 3000)
             return
         if self._overlay is not None:
@@ -1163,22 +1156,33 @@ class MainWindow(QMainWindow):
 
     def _on_capture_cancelled(self) -> None:
         self._overlay = None
-        self.show()
-        self.raise_()
-        self.activateWindow()
+        self._show_main_window()
         self.statusBar().showMessage("已取消截图", 2500)
 
     def _on_region_selected(self, left: int, top: int, width: int, height: int) -> None:
         self._overlay = None
+        # The overlay only closes after this slot returns, so grabbing now would
+        # capture its dimmed layer and the selection border, which makes OCR
+        # miss text. Let the compositor drop the window first.
+        QTimer.singleShot(
+            200, lambda: self._capture_selected_region(left, top, width, height)
+        )
+
+    def _capture_selected_region(self, left: int, top: int, width: int, height: int) -> None:
+        try:
+            image = capture_region(left, top, width, height)
+        except Exception as exc:
+            self._show_main_window()
+            QMessageBox.critical(self, "截图失败", str(exc))
+            return
+        self._show_main_window()
+        self._temporary_image = image
+        self._run_screenshot_pipeline(image)
+
+    def _show_main_window(self) -> None:
         self.show()
         self.raise_()
         self.activateWindow()
-        try:
-            self._temporary_image = capture_region(left, top, width, height)
-        except Exception as exc:
-            QMessageBox.critical(self, "截图失败", str(exc))
-            return
-        self._run_screenshot_pipeline(self._temporary_image)
 
     def _run_screenshot_pipeline(self, image_path: Path) -> None:
         if self._worker_thread is not None and self._worker_thread.isRunning():
@@ -1240,7 +1244,7 @@ class MainWindow(QMainWindow):
         self, text: str, source: str, target: str,
         output: QPlainTextEdit, status: QLabel, button: QPushButton,
     ) -> None:
-        if self._translation_preload_thread is not None and self._translation_preload_thread.isRunning():
+        if self._translation_preloading:
             status.setText("翻译模型正在后台初始化，请稍后重试")
             self.statusBar().showMessage("翻译模型正在后台初始化，请稍后重试", 3000)
             return

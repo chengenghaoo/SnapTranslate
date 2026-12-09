@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
-    [string]$DefaultModelDir = (Join-Path $env:LOCALAPPDATA "SnapTranslate\SnapTranslate\models\translation\m2m100-418m-int8")
+    [string]$DefaultModelDir = (Join-Path $env:LOCALAPPDATA "SnapTranslate\SnapTranslate\models\translation\m2m100-418m-int8"),
+    [string]$OcrModelDir = (Join-Path $env:USERPROFILE ".paddlex\official_models")
 )
 
 $ErrorActionPreference = "Stop"
@@ -17,6 +18,8 @@ if (Test-Path $VenvPython) {
 
 $ModelId = "m2m100-418m-int8"
 $PayloadDir = Join-Path $RepoRoot "installer\payload\models\translation\$ModelId"
+$OcrModelIds = @("PP-OCRv5_mobile_det", "PP-OCRv5_mobile_rec")
+$OcrPayloadRoot = Join-Path $RepoRoot "installer\payload\models\ocr"
 $InstallerScript = Join-Path $RepoRoot "installer\SnapTranslate.iss"
 $SpecFile = Join-Path $RepoRoot "installer\SnapTranslate.spec"
 
@@ -24,6 +27,18 @@ if (-not (Test-Path (Join-Path $DefaultModelDir "package.json"))) {
     throw ("Default 418M model package was not found: " + $DefaultModelDir +
         [Environment]::NewLine +
         "Pass -DefaultModelDir with the verified m2m100-418m-int8 package directory.")
+}
+
+# The installer pre-seeds the PaddleX cache so the first OCR run stays offline.
+# Without these weights PaddleOCR would download them on first use.
+foreach ($OcrModelId in $OcrModelIds) {
+    $OcrSource = Join-Path $OcrModelDir $OcrModelId
+    if (-not (Test-Path (Join-Path $OcrSource "inference.pdiparams"))) {
+        throw ("PaddleOCR model weights were not found: " + $OcrSource +
+            [Environment]::NewLine +
+            "Run the OCR validation scripts once to populate the PaddleX cache, " +
+            "or pass -OcrModelDir with the directory that contains them.")
+    }
 }
 
 Write-Host "[1/5] Verifying the bundled 418M model package..." -ForegroundColor Cyan
@@ -38,6 +53,15 @@ if (Test-Path $PayloadDir) {
 }
 New-Item -ItemType Directory -Path $PayloadDir -Force | Out-Null
 Copy-Item -Path (Join-Path $DefaultModelDir "*") -Destination $PayloadDir -Recurse -Force
+
+if (Test-Path $OcrPayloadRoot) {
+    Remove-Item $OcrPayloadRoot -Recurse -Force
+}
+foreach ($OcrModelId in $OcrModelIds) {
+    $OcrTarget = Join-Path $OcrPayloadRoot $OcrModelId
+    New-Item -ItemType Directory -Path $OcrTarget -Force | Out-Null
+    Copy-Item -Path (Join-Path (Join-Path $OcrModelDir $OcrModelId) "*") -Destination $OcrTarget -Recurse -Force
+}
 
 Write-Host "[3/5] Generating the Windows icon from the app sidebar logo..." -ForegroundColor Cyan
 & $Python "scripts/generate_windows_icon.py"

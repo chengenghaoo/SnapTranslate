@@ -40,9 +40,22 @@ Source: "..\dist\SnapTranslate\*"; DestDir: "{app}"; Flags: ignoreversion recurs
 ; QStandardPaths::AppLocalDataLocation. Preserve it when the app is uninstalled.
 Source: "payload\models\translation\m2m100-418m-int8\*"; DestDir: "{localappdata}\SnapTranslate\SnapTranslate\models\translation\m2m100-418m-int8"; Flags: ignoreversion recursesubdirs createallsubdirs uninsneveruninstall
 
+; Pre-seed the PaddleX model cache so the first OCR run needs no network.
+; PaddleX treats an existing model directory as cached and skips every download.
+; Inno Setup has no user-profile-root constant, and {userpf} is the user Program
+; Files folder, so the path is resolved from USERPROFILE in [Code].
+Source: "payload\models\ocr\PP-OCRv5_mobile_det\*"; DestDir: "{code:PaddleXModelDir}\PP-OCRv5_mobile_det"; Flags: ignoreversion recursesubdirs createallsubdirs uninsneveruninstall
+Source: "payload\models\ocr\PP-OCRv5_mobile_rec\*"; DestDir: "{code:PaddleXModelDir}\PP-OCRv5_mobile_rec"; Flags: ignoreversion recursesubdirs createallsubdirs uninsneveruninstall
+
 [Icons]
 Name: "{autoprograms}\SnapTranslate"; Filename: "{app}\{#AppExeName}"; IconFilename: "{app}\{#AppExeName}"
 Name: "{autodesktop}\SnapTranslate"; Filename: "{app}\{#AppExeName}"; IconFilename: "{app}\{#AppExeName}"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\{#AppExeName}"; Description: "启动 SnapTranslate"; Flags: nowait postinstall skipifsilent
+
+[Code]
+function PaddleXModelDir(Param: String): String;
+begin
+  Result := GetEnv('USERPROFILE') + '\.paddlex\official_models';
+end;

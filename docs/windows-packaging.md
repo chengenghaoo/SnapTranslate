@@ -7,6 +7,7 @@ SnapTranslate is packaged as a PyInstaller **one-folder** application and then w
 - Windows 10/11 x64
 - Python 3.13 x64 and the project virtual environment
 - A verified local `m2m100-418m-int8` package
+- A populated PaddleX model cache containing `PP-OCRv5_mobile_det` and `PP-OCRv5_mobile_rec`
 - Inno Setup 6 or 7 (the `ISCC.exe` compiler)
 
 Install the runtime and packaging dependencies in the project environment:
@@ -53,7 +54,19 @@ The version is read from `pyproject.toml`.
 
 ## First-run OCR note
 
-The installer includes the application runtime and the default 418M translation model. PaddleOCR's PP-OCRv5 model weights are currently downloaded by PaddleX on first OCR initialization; they are not included in this installer yet. Therefore, the first OCR initialization still needs access to those model files. Once cached, OCR can run locally. This does not affect offline M2M100 translation.
+The installer includes the application runtime, the default 418M translation model, and the
+PP-OCRv5 mobile detection and recognition weights. The OCR weights are written into the
+PaddleX model cache at `%USERPROFILE%\.paddlex\official_models`. PaddleX treats an existing
+model directory as cached and skips every download, so the first OCR run works with no
+network access.
+
+The build script stages these weights from the local PaddleX cache. Run the OCR validation
+scripts once on the build machine to populate that cache, or point the script at another
+directory:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -OcrModelDir "D:\Models\paddlex\official_models"
+```
 
 ## Acceptance checklist
 
@@ -61,8 +74,8 @@ Test the generated installer on a clean Windows x64 environment:
 
 1. Install as a standard user and launch from the Start menu.
 2. Confirm the 418M model is detected as installed and text translation works.
-3. Confirm screenshot OCR works after the OCR model weights have been initialized.
-4. Disable network access and verify text translation and cached OCR still work.
+3. Confirm screenshot OCR works on the first run without any network access.
+4. Disable network access and verify text translation and OCR still work.
 5. Download the optional 1.2B model, close the application during download, relaunch, and verify resume behavior.
 6. Switch to 418M and verify the 1.2B model can be completely uninstalled.
 7. Uninstall SnapTranslate and confirm the application is removed while the per-user model data remains.

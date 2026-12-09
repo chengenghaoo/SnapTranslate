@@ -105,6 +105,12 @@ class ModelBasedTranslationEngine:
 
     def initialize(self) -> str:
         """Preload the selected installed model when its runtime supports eager loading."""
+        # CTranslate2 and PaddlePaddle each ship an Intel OpenMP runtime. If
+        # PaddlePaddle loads its older copy first, CTranslate2 can no longer
+        # resolve its OpenMP symbols and the process dies. Importing here, even
+        # when no model is installed, keeps the runtime order deterministic.
+        import ctranslate2  # noqa: F401
+
         if not self.is_model_installed:
             return "当前翻译模型尚未安装，已跳过预加载"
         spec = self._specs[self._selected_model_id]
