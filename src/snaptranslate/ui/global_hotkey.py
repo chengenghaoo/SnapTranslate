@@ -72,12 +72,26 @@ class GlobalHotkey(QObject, QAbstractNativeEventFilter):
             raise ValueError("全局快捷键至少需要一个 Ctrl、Alt、Shift 或 Win 修饰键。")
         return modifiers, key
 
+    @staticmethod
+    def _registration_error_message(shortcut: str, error_code: int) -> str:
+        if error_code == 1409:  # ERROR_HOTKEY_ALREADY_REGISTERED
+            return (
+                f"快捷键 {shortcut} 已被其他程序占用（Windows 错误 1409）。"
+                "请在设置中更换快捷键。"
+            )
+        return (
+            f"无法注册全局快捷键 {shortcut}（Windows 错误代码 {error_code}）。"
+            "请尝试更换快捷键后重试。"
+        )
+
     def _register_windows(self) -> None:
         modifiers, key = self._parse_shortcut(self.shortcut)
-        user32 = ctypes.windll.user32
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        ctypes.set_last_error(0)
         if not user32.RegisterHotKey(None, self.hotkey_id, modifiers, key):
+            error_code = ctypes.get_last_error()
             raise RuntimeError(
-                f"无法注册全局快捷键 {self.shortcut}，可能已被其他程序占用。"
+                self._registration_error_message(self.shortcut, error_code)
             )
         self._registered = True
         self._app.installNativeEventFilter(self)

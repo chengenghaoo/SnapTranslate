@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import threading
 
 from PySide6.QtCore import QObject, Signal, Slot
 from PySide6.QtWidgets import QLabel, QPlainTextEdit
@@ -129,11 +130,18 @@ class ModelManagementWorker(QObject):
         action: str,
         model_id: str = "",
         archive_path: Path | None = None,
+        active_model_id: str = "",
     ) -> None:
         super().__init__()
         self.action = action
         self.model_id = model_id
         self.archive_path = archive_path
+        self.active_model_id = active_model_id
+        self.cancel_event = threading.Event()
+
+    def cancel(self) -> None:
+        """Request a safe stop; the installer preserves its resumable .part file."""
+        self.cancel_event.set()
 
     @Slot()
     def run(self) -> None:
@@ -190,11 +198,15 @@ class ModelManagementWorker(QObject):
                     manager.install(
                         selected.model_id,
                         progress_callback=report_progress,
+                        cancel_token=self.cancel_event,
                     )
                     self.progress.emit(f"{selected.label} 安装并验证成功。")
                 else:
                     self.progress.emit(f"正在卸载 {selected.label}…")
-                    manager.remove(selected.model_id)
+                    manager.remove(
+                        selected.model_id,
+                        active_model_id=self.active_model_id,
+                    )
                     self.progress.emit(f"{selected.label} 已卸载。")
 
             installed_ids = set(manager.installed_models())

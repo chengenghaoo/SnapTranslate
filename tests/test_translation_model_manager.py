@@ -175,11 +175,76 @@ def test_import_archive_rejects_wrong_model_metadata(tmp_path: Path):
     assert not (tmp_path / "models" / "m2m100-1-2b-int8").exists()
 
 
-def test_remove_only_removes_validated_package(tmp_path: Path):
+def test_remove_cleans_model_directory_and_managed_archives(tmp_path: Path):
     manager, _ = make_manager(tmp_path, make_archive())
     assert manager.install("m2m100-1-2b-int8")
-    assert manager.remove("m2m100-1-2b-int8") is True
-    assert manager.remove("m2m100-1-2b-int8") is False
+
+    completed_archive = manager.download_root / "m2m100-1-2b-int8.zip"
+    partial_archive = manager.download_root / "m2m100-1-2b-int8.zip.part"
+    completed_archive.write_bytes(b"completed zip")
+    partial_archive.write_bytes(b"partial download")
+
+    assert manager.remove("m2m100-1-2b-int8", active_model_id="m2m100-418m-int8") is True
+    assert not (tmp_path / "models" / "m2m100-1-2b-int8").exists()
+    assert not completed_archive.exists()
+    assert not partial_archive.exists()
+    assert manager.remove("m2m100-1-2b-int8", active_model_id="m2m100-418m-int8") is False
+
+
+def test_remove_rejects_default_model_and_preserves_its_files(tmp_path: Path):
+    archive = make_archive()
+    manager, catalog = make_manager(tmp_path, archive)
+    data = json.loads(catalog.read_text(encoding="utf-8"))
+    data["models"][0]["is_default"] = True
+    catalog.write_text(json.dumps(data), encoding="utf-8")
+    target = tmp_path / "models" / "m2m100-1-2b-int8"
+    target.mkdir(parents=True)
+    (target / "keep.txt").write_text("keep", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="默认基础模型"):
+        manager.remove("m2m100-1-2b-int8")
+    assert (target / "keep.txt").is_file()
+
+
+def test_remove_rejects_active_model_and_preserves_its_files(tmp_path: Path):
+    manager, _ = make_manager(tmp_path, make_archive())
+    assert manager.install("m2m100-1-2b-int8")
+    partial_archive = manager.download_root / "m2m100-1-2b-int8.zip.part"
+    partial_archive.write_bytes(b"partial download")
+    with pytest.raises(RuntimeError, match="当前正在使用"):
+        manager.remove(
+            "m2m100-1-2b-int8",
+            active_model_id="m2m100-1-2b-int8",
+        )
+    assert (tmp_path / "models" / "m2m100-1-2b-int8").is_dir()
+    assert partial_archive.is_file()
+
+
+def test_cancelled_download_preserves_partial_file_for_resume(tmp_path: Path):
+    archive = make_archive()
+    manager, _ = make_manager(tmp_path, archive)
+    token = threading.Event()
+    progress = []
+
+    def cancel_after_first_chunk(downloaded: int, total: int) -> None:
+        progress.append((downloaded, total))
+        token.set()
+
+    with pytest.raises(InterruptedError, match="保留"):
+        manager.install(
+            "m2m100-1-2b-int8",
+            progress_callback=cancel_after_first_chunk,
+            cancel_token=token,
+        )
+
+    partial = tmp_path / "models" / ".downloads" / "m2m100-1-2b-int8.zip.part"
+    assert partial.is_file()
+    assert partial.stat().st_size > 0
+    assert progress
+
+    # A subsequent run resumes the retained partial file and completes validation.
+    assert manager.install("m2m100-1-2b-int8") is True
+    assert manager.installed_models() == ["m2m100-1-2b-int8"]
+    assert not partial.exists()
 
 
 def test_download_resumes_partial_file_with_http_range(tmp_path: Path):

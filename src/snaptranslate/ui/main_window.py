@@ -94,6 +94,7 @@ class MainWindow(QMainWindow):
         self._worker: ScreenshotTranslationWorker | TextTranslationWorker | None = None
         self._model_thread: QThread | None = None
         self._model_worker: ModelManagementWorker | None = None
+        self._close_after_model_thread = False
         self._active_text_output: QPlainTextEdit | None = None
         self._active_text_status: QLabel | None = None
         self._active_task: dict[str, str] | None = None
@@ -735,6 +736,10 @@ class MainWindow(QMainWindow):
         hotkey_row.addStretch()
         hotkey_layout.addWidget(hint)
         hotkey_layout.addLayout(hotkey_row)
+        self.hotkey_status_label = QLabel("全局快捷键状态检查中…")
+        self.hotkey_status_label.setObjectName("muted")
+        self.hotkey_status_label.setWordWrap(True)
+        hotkey_layout.addWidget(self.hotkey_status_label)
         hotkey_example = QLabel("点击输入框后按下完整组合键，例如 Ctrl + O；录入完成后自动保存")
         hotkey_example.setObjectName("muted")
         hotkey_layout.addWidget(hotkey_example)
@@ -808,11 +813,24 @@ class MainWindow(QMainWindow):
             or model_id == self.translation_engine.selected_model_id
         ):
             return
+        if (
+            (self._worker_thread is not None and self._worker_thread.isRunning())
+            or (
+                self._translation_preload_thread is not None
+                and self._translation_preload_thread.isRunning()
+            )
+        ):
+            QMessageBox.warning(
+                self,
+                "暂时无法卸载",
+                "当前正在翻译或加载模型，请等待操作完成后再卸载。",
+            )
+            return
         label = self.model_direction_combo.currentText()
         answer = QMessageBox.question(
             self,
-            "确认卸载模型",
-            f"确定卸载 {label}？\n卸载后需要重新导入或下载才能使用。",
+            "确认彻底卸载模型",
+            f"确定彻底卸载 {label}？\n将删除模型文件、已下载的 ZIP 压缩包和未完成的断点续传文件。卸载后需要重新导入或下载才能使用。",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
         )
@@ -832,6 +850,14 @@ class MainWindow(QMainWindow):
             if action == "remove" and (
                 model_id in self._protected_model_ids
                 or model_id == self.translation_engine.selected_model_id
+                or (
+                    self._worker_thread is not None
+                    and self._worker_thread.isRunning()
+                )
+                or (
+                    self._translation_preload_thread is not None
+                    and self._translation_preload_thread.isRunning()
+                )
             ):
                 return
         self.model_install_button.setEnabled(False)
@@ -845,7 +871,12 @@ class MainWindow(QMainWindow):
             else "正在下载并安装模型…"
         )
         thread = QThread(self)
-        worker = ModelManagementWorker(action, model_id, archive_path)
+        worker = ModelManagementWorker(
+            action,
+            model_id,
+            archive_path,
+            active_model_id=self.translation_engine.selected_model_id,
+        )
         worker.moveToThread(thread)
         thread.started.connect(worker.run)
         worker.progress.connect(self.model_catalog_status.setText)
@@ -937,6 +968,8 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage("已切换当前翻译模型", 4000)
 
     def _on_model_management_failed(self, message: str) -> None:
+        if self._close_after_model_thread:
+            return
         self.model_catalog_status.setText(f"模型操作失败：{message}")
         self.statusBar().showMessage(f"模型操作失败：{message}", 10000)
 
@@ -944,6 +977,10 @@ class MainWindow(QMainWindow):
         self._update_model_install_button()
         self._model_thread = None
         self._model_worker = None
+        if self._close_after_model_thread:
+            self._close_after_model_thread = False
+            self._allow_close = True
+            QTimer.singleShot(0, self.close)
 
     def _saved_hotkey(self) -> str:
         return str(self.settings.value("shortcuts/screenshot", "Ctrl+Shift+S"))
@@ -953,8 +990,14 @@ class MainWindow(QMainWindow):
             hotkey = GlobalHotkey(shortcut)
             hotkey.activated.connect(self.start_screenshot)
             self._hotkey = hotkey
+            if hasattr(self, "hotkey_status_label"):
+                self.hotkey_status_label.setText(f"全局快捷键已启用：{shortcut}")
         except (RuntimeError, ValueError, OSError) as exc:
             self._hotkey = None
+            if hasattr(self, "hotkey_status_label"):
+                self.hotkey_status_label.setText(
+                    f"全局快捷键未启用：{exc} 请在上方输入框中更换快捷键。"
+                )
             self.statusBar().showMessage(f"全局快捷键不可用：{exc}", 10000)
 
     def save_hotkey(self) -> None:
@@ -965,24 +1008,32 @@ class MainWindow(QMainWindow):
         if not shortcut:
             self.hotkey_input.setKeySequence(QKeySequence(old_shortcut))
             return
-        if shortcut == old_shortcut:
+        if QKeySequence(shortcut) == QKeySequence(old_shortcut):
             return
 
-        # Replace the registered key only after safely releasing the previous one.
+        # Register the candidate first. If another app owns it, the existing
+        # shortcut remains registered and the saved preference is untouched.
         old_hotkey = self._hotkey
-        if old_hotkey is not None:
-            old_hotkey.close()
-            self._hotkey = None
         try:
             candidate = GlobalHotkey(shortcut)
         except (RuntimeError, ValueError, OSError) as exc:
-            self._register_global_hotkey(old_shortcut)
             self.hotkey_input.setKeySequence(QKeySequence(old_shortcut))
-            QMessageBox.warning(self, "快捷键设置失败", f"{exc}\n已恢复原快捷键。")
+            if hasattr(self, "hotkey_status_label"):
+                self.hotkey_status_label.setText(
+                    f"快捷键 {shortcut} 注册失败：{exc} 原快捷键 {old_shortcut} 仍然保留。"
+                )
+            QMessageBox.warning(
+                self, "快捷键设置失败",
+                f"{exc}\n原快捷键 {old_shortcut} 未更改，请尝试其他组合键。"
+            )
             return
 
         candidate.activated.connect(self.start_screenshot)
+        if old_hotkey is not None:
+            old_hotkey.close()
         self._hotkey = candidate
+        if hasattr(self, "hotkey_status_label"):
+            self.hotkey_status_label.setText(f"全局快捷键已启用：{shortcut}")
         self.settings.setValue("shortcuts/screenshot", shortcut)
         self.settings.sync()
         self._refresh_hotkey_display()
@@ -1427,6 +1478,23 @@ class MainWindow(QMainWindow):
                 return
 
             self._allow_close = True
+
+        # Never block the GUI thread waiting for an active model download.
+        # Ask the worker to stop between network chunks, keep the .part file,
+        # and retry closing after the worker has released its file handles.
+        if (
+            self._model_thread is not None
+            and self._model_thread.isRunning()
+            and self._model_worker is not None
+            and self._model_worker.action == "install"
+        ):
+            self._close_after_model_thread = True
+            self._model_worker.cancel()
+            self.model_catalog_status.setText(
+                "正在安全停止模型下载，已下载部分会保留以便下次续传…"
+            )
+            event.ignore()
+            return
 
         if self._hotkey is not None:
             self._hotkey.close()
