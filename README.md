@@ -17,7 +17,7 @@ SnapTranslate 是一款面向 Windows 的本地离线截图 OCR 与翻译桌面�
 | M2M100 418M INT8 | 默认基础模型 | 默认模型包 |
 | M2M100 1.2B INT8 | 可选高精度模型 | 用户按需下载或导入 ZIP |
 
-两个模型均使用 CTranslate2 CPU INT8 运行时。应用不再提供 Argos、Bergamot、OPUS-MT 或其他实验性翻译后端。不会通过英语中转来伪装缺失的直译能力。
+两个模型均使用 CTranslate2 CPU INT8 运行时。
 
 模型目录位于 `models/translation_catalog.json`。模型权重不提交到 Git 源码；模型包通过 GitHub Release 分发，并在安装时校验包内文件清单。1.2B 模型包的下载地址和 SHA-256 记录在模型目录中。
 
@@ -39,6 +39,13 @@ py main.py
 .\.venv\Scripts\python.exe -m pip install -e ".[dev,ocr,translation-ctranslate2]"
 .\.venv\Scripts\python.exe main.py
 ```
+
+## 文档
+
+- [开发流程与工程约定](docs/development.md)
+- [翻译模型选型与架构决策](docs/translation-model-selection.md)
+- [M2M100 模型构建、验证与评估](docs/m2m100-local-evaluation.md)
+- [Windows 安装程序构建与验收](docs/windows-packaging.md)
 
 ## 模型包维护
 
@@ -62,7 +69,7 @@ py scripts/verify_m2m100_package.py --package-dir "路径\到\模型包目录"
 
 ## Windows 安装程序
 
-Windows 安装程序的构建要求、命令和验收清单见 [`docs/windows-packaging.md`](docs/windows-packaging.md)。
+Windows 安装程序的构建要求、命令和验收清单见 [Windows 安装程序文档](docs/windows-packaging.md)。
 
 ## 测试
 
