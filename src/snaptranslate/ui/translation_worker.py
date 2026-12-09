@@ -8,6 +8,7 @@ import threading
 from PySide6.QtCore import QObject, Signal, Slot
 from PySide6.QtWidgets import QLabel, QPlainTextEdit
 
+from snaptranslate.app_paths import resource_path
 from snaptranslate.core.ocr.paddle_ocr_engine import PaddleOCREngine
 from snaptranslate.core.translation.engine import TranslationEngine
 
@@ -158,11 +159,7 @@ class ModelManagementWorker(QObject):
                 )
             )
             model_root = app_data / "models" / "translation"
-            catalog_path = (
-                Path(__file__).resolve().parents[3]
-                / "models"
-                / "translation_catalog.json"
-            )
+            catalog_path = resource_path("models/translation_catalog.json")
             manager = TranslationModelManager(model_root, catalog_path)
             specs = manager.list_models()
             selected = next(

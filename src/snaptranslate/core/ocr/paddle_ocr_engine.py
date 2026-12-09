@@ -116,16 +116,21 @@ class PaddleOCREngine:
                 'py -m pip install -e ".[ocr]".'
             ) from exc
 
-        self._pipeline = PaddleOCR(
-            use_doc_orientation_classify=False,
-            use_doc_unwarping=False,
-            use_textline_orientation=False,
-            device="cpu",
-            engine="paddle",
-            cpu_threads=6,
-            text_detection_model_name="PP-OCRv5_mobile_det",
-            text_recognition_model_name="PP-OCRv5_mobile_rec",
-        )
+        try:
+            self._pipeline = PaddleOCR(
+                use_doc_orientation_classify=False,
+                use_doc_unwarping=False,
+                use_textline_orientation=False,
+                device="cpu",
+                engine="paddle",
+                cpu_threads=6,
+                text_detection_model_name="PP-OCRv5_mobile_det",
+                text_recognition_model_name="PP-OCRv5_mobile_rec",
+            )
+        except Exception as exc:
+            # PaddleOCR swallows the PaddleX failure and reports a generic
+            # "dependency error", so surface the real cause instead.
+            raise RuntimeError(f"OCR 模型初始化失败：{exc.__cause__ or exc}") from exc
         elapsed = perf_counter() - started
         logger.info("PaddleOCR pipeline initialization completed in %.3f seconds", elapsed)
         if progress_callback is not None:
