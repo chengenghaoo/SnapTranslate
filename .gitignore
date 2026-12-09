@@ -46,3 +46,6 @@ models/
 
 # Local Windows installer payload (contains the bundled 418M model)
 installer/payload/
+
+# Local model weights, evaluation output and packaging experiments
+artifacts/
