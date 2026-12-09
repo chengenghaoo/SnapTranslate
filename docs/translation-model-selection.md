@@ -1,31 +1,39 @@
 # Translation model selection
 
+This document records the product's model-selection decision and the reasoning behind it. It is an architecture decision record, not a step-by-step model evaluation guide.
+
 ## Final product decision
 
-SnapTranslate provides exactly two offline translation models:
+SnapTranslate ships with one default translation model and offers one optional larger model:
 
-| Model | Product role | Runtime |
-| --- | --- | --- |
-| M2M100 418M INT8 | Default multilingual base model | CTranslate2 CPU INT8 |
-| M2M100 1.2B INT8 | Optional higher-accuracy model | CTranslate2 CPU INT8 |
+| Model | Product role | Runtime | Installation |
+| --- | --- | --- | --- |
+| M2M100 418M INT8 | Default multilingual model | CTranslate2 CPU INT8 | Included in the Windows installer |
+| M2M100 1.2B INT8 | Optional higher-capacity model | CTranslate2 CPU INT8 | Installed only when the user requests it |
 
-Both models use the same M2M100 tokenizer/runtime path and support the same multilingual interface. The 1.2B package is installed only when the user chooses it. No English-pivot fallback is used.
+Both models use the same M2M100 tokenizer and inference path. Translation runs locally after the required model package has been installed. The application does not call an online translation API and does not use English as an intermediate pivot language.
 
 ## Why this architecture
 
-- One multilingual model family keeps the application and package manager simpler.
-- CPU INT8 avoids requiring an NVIDIA GPU.
-- Model packages are separate from the application and can be installed on demand.
-- Installed models are verified locally and run without a network connection.
-- The default model remains small enough to be the standard starting point; the larger model is optional.
+- **One model family:** a shared tokenizer and runtime reduce application and model-manager complexity.
+- **CPU-first execution:** INT8 inference avoids making a dedicated NVIDIA GPU a product requirement.
+- **Predictable installation:** the default model is available immediately after installation; the larger package is user-initiated.
+- **Offline operation:** model packages are verified locally and can be used without a network connection after installation.
+- **Explicit language support:** unsupported language directions should be reported rather than silently routed through another language.
 
 ## Retired candidates
 
-Argos Translate, OPUS-MT/Marian, Mozilla Bergamot, and the previously discussed Hy-MT2/llama.cpp route are not part of the current product architecture. Their old experimental providers and packaging scripts have been removed from the active codebase.
+The following candidates are not part of the current product architecture:
 
-## Model provenance
+- Argos Translate
+- OPUS-MT / Marian
+- Mozilla Bergamot
+- The previously explored Hy-MT2 / llama.cpp route
 
-- 418M: `facebook/m2m100_418M`, pinned revision `55c2e61bbf05dfb8d7abccdc3fae6fc8512fd636`, MIT.
-- 1.2B: `facebook/m2m100_1.2B`, pinned revision `7b36184180524c1a1bbfa37f120a608046250b98`, MIT.
+Their experimental providers and packaging paths are not part of the active application.
 
-Model package metadata and download verification values are maintained in `models/translation_catalog.json`. The ZIP itself is distributed through a GitHub Release and is not stored in the Git source tree.
+## Model provenance and package verification
+
+The upstream model identifiers, pinned revisions, licenses, package build commands, and offline verification procedure are maintained in [M2M100 local CPU evaluation](m2m100-local-evaluation.md).
+
+The model catalog at `models/translation_catalog.json` is the source of truth for package metadata and optional-model download verification values. Model binaries are distributed separately from the Git source tree.
